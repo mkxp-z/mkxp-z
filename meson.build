@@ -146,7 +146,7 @@ if is_libretro and get_option('b_lto') and host_system != 'android' and host_sys
     global_args += '-ffat-lto-objects'
 endif
 
-if is_vitasdk or (host_cpu_family == 'arm' and get_option('neon') and compilers['c'].has_argument('-mfpu=neon'))
+if is_vitasdk
     global_args += '-mfpu=neon'
 endif
 
