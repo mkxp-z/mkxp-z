@@ -1,10 +1,10 @@
-project('libiconv', 'c', meson_version: '>=1.3.0')
+project('libiconv', 'c', meson_version: '>=1.4.0')
 
 configuration = {
     'BROKEN_WCHAR_H': 0,
     'DLL_VARIABLE': '',
     'EILSEQ': '',
-    'HAVE_VISIBILITY': meson.get_compiler('c').compiles('__attribute__((__visibility__("default"))) void f(void) {}', name: 'GNU visibility attribute support check') ? 1 : 0,
+    'HAVE_VISIBILITY': meson.get_compiler('c').has_function_attribute('visibility:default') and meson.get_compiler('c').has_function_attribute('visibility:hidden') ? 1 : 0,
     'ICONV_CONST': '',
     'USE_MBSTATE_T': 0,
 }
@@ -25,7 +25,7 @@ libiconv = declare_dependency(
                     libiconv_config,
                 ],
             ),
-            c_args: get_option('cflags') + ['-DBUILDING_LIBCHARSET'],
+            c_args: ['-DBUILDING_LIBCHARSET'],
             include_directories: 'libcharset/include',
             sources: [
                 'libcharset/lib/localcharset.c',
@@ -49,7 +49,7 @@ libiconv = declare_dependency(
                 ),
             ],
         ),
-        c_args: get_option('cflags') + ['-DBUILDING_LIBICONV', '-DBUILDING_LIBCHARSET', '-DICONV_CONST=' + configuration['ICONV_CONST'], '-DENABLE_EXTRA'],
+        c_args: ['-DBUILDING_LIBICONV', '-DBUILDING_LIBCHARSET', '-DICONV_CONST=' + configuration['ICONV_CONST'], '-DENABLE_EXTRA'],
         include_directories: 'include',
         sources: [
             'lib/iconv.c',
@@ -58,3 +58,5 @@ libiconv = declare_dependency(
         gnu_symbol_visibility: 'hidden',
     ),
 )
+
+meson.override_dependency('iconv', libiconv)

@@ -1,5 +1,9 @@
-[wrap-git]
-url = https://github.com/FluidSynth/fluidsynth
-revision = v2.5.0
-depth = 1
-diff_files = fluidsynth-android-log.patch, fluidsynth-executable.patch, fluidsynth-no-exceptions.patch, fluidsynth-pic.patch, fluidsynth-test-doc.patch
+[wrap-file]
+source_url = https://github.com/FluidSynth/fluidsynth/archive/refs/tags/v2.5.0.tar.gz
+source_filename = fluidsynth-2.5.0.tar.gz
+source_hash = e4ae831ce02f38b5594ab4dacb11c1a4067ca65ea183523655ebdc9c1b2b92a1
+directory = fluidsynth-2.5.0
+method = cmake
+diff_files =
+    fluidsynth-pic.patch,
+    end-of-diff-files.patch

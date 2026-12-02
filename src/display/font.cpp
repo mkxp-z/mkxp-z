@@ -39,10 +39,6 @@
 #include <array>
 #include <unordered_map>
 
-#ifdef MKXPZ_BUILD_XCODE
-#include "filesystem/filesystem.h"
-#endif
-
 #ifdef MKXPZ_RETRO
 #  include "sandbox-serial-util.h"
 #  include <boost/optional.hpp>
@@ -56,7 +52,6 @@
 #include FT_TRUETYPE_TABLES_H
 #include FT_TRUETYPE_IDS_H
 
-#ifndef MKXPZ_BUILD_XCODE
 #ifndef MKXPZ_CJK_FONT
 #include "liberation.ttf.xxd"
 #else
@@ -71,13 +66,11 @@
 #endif
 
 #define BUNDLED_FONT_D(f) mkxp_assets_## f ##_ttf
-#define BUNDLED_FONT_L(f) sizeof mkxp_assets_## f ##_ttf
+#define BUNDLED_FONT_L(f) mkxp_assets_## f ##_ttf_len
 
 // Go fuck yourself CPP
 #define BNDL_F_D(f) BUNDLED_FONT_D(f)
 #define BNDL_F_L(f) BUNDLED_FONT_L(f)
-
-#endif
 
 #ifndef MKXPZ_RETRO
 /* Dirty hack to get the FT_Face.
@@ -86,11 +79,7 @@
 
 static SDL_RWops *openBundledFont()
 {
-#ifndef MKXPZ_BUILD_XCODE
     return SDL_RWFromConstMem(BNDL_F_D(BUNDLED_FONT), BNDL_F_L(BUNDLED_FONT));
-#else
-    return SDL_RWFromFile(mkxp_fs::getPathForAsset("Fonts/liberation", "ttf").c_str(), "rb");
-#endif
 }
 #endif // MKXPZ_RETRO
 
@@ -714,7 +703,7 @@ static int calc_ppem_for_height(Font_Container *font, int height)
 #ifdef MKXPZ_RETRO
 FT_Face
 #else
-_TTF_Font *
+MKXPZ_TTF_FONT *
 #endif // MKXPZ_RETRO
 SharedFontState::getFont(Exception &exception, std::string family,
                          int size, float hiresMult, int outline_size)
@@ -947,7 +936,7 @@ FT_Library SharedFontState::getLibrary() const noexcept
 	return p->library;
 }
 #else
-_TTF_Font *SharedFontState::openBundled(int size)
+MKXPZ_TTF_FONT *SharedFontState::openBundled(int size)
 {
 	SDL_RWops *ops = openBundledFont();
 
@@ -1289,14 +1278,14 @@ void Font::initDefaults(const SharedFontState &sfs)
 #ifdef MKXPZ_RETRO
 FT_Face
 #else
-_TTF_Font *
+MKXPZ_TTF_FONT *
 #endif // MKXPZ_RETRO
 Font::getSdlFont(Exception &exception, int outline_size)
 {
 #ifdef MKXPZ_RETRO
 	FT_Face *font = &p->sdlFont;
 #else
-	_TTF_Font **font;
+	MKXPZ_TTF_FONT **font;
 	if (outline_size == 0)
 		font = &p->sdlFont;
 	else

@@ -28,7 +28,6 @@
 #ifdef MKXPZ_RETRO
 #  include "stb_image_malloc.h"
 #  include <stb_image.h>
-#  include <pixman-region/pixman-region.h>
 #  include FT_STROKER_H
 #  include "mkxp-polyfill.h" // std::lround, std::round, std::to_string
 #  include "sandbox-serial-util.h"
@@ -38,8 +37,9 @@
 #  include <SDL_ttf.h>
 #  include <SDL_rect.h>
 #  include <SDL_surface.h>
-#  include <pixman.h>
 #endif // MKXPZ_RETRO
+
+#include <pixman.h>
 
 #include "gl-util.h"
 #include "gl-meta.h"
