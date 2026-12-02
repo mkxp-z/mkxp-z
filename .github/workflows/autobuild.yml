@@ -1396,7 +1396,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y qemu-user-static binfmt-support git build-essential clang llvm meson cmake nodejs npm
+          sudo apt install -y qemu-user-binfmt git build-essential clang llvm meson cmake nodejs npm
           npm install @actions/artifact@4 fast-glob@3
 
       - name: Set up sysroot
