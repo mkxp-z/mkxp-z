@@ -9,14 +9,14 @@ foreach dep_name : [
     'gthread-2.0',
     'gtk+-3.0',
     'intl',
-    not is_unix ? 'jack' : '',
+    is_libretro or not is_unix ? 'jack' : '',
     'libapparmor',
     'libasyncns',
     'libcanberra',
     'libcrypt',
     'libffado',
     'libpcre2-8',
-    not is_unix ? 'libpulse' : '',
+    is_libretro or not is_unix ? 'libpulse' : '',
     'libpulse-simple',
     'libselinux',
     'libsystemd',
@@ -25,15 +25,15 @@ foreach dep_name : [
     'mount',
     'ncursesw',
     'oboe',
-    host_system != 'android' ? 'opensl' : '',
+    is_libretro or host_system != 'android' ? 'opensl' : '',
     'opus',
-    not is_unix ? 'oss' : '',
+    is_libretro or not is_unix ? 'oss' : '',
     'portaudio',
     'roc',
     'sdl3',
     'snapd-glib',
     'snapd-glib-2',
-    not is_libretro ? 'sndfile' : '',
+    'sndfile',
     'sndio',
     'systemd',
     'vulkan',
@@ -544,7 +544,7 @@ if not openal.found()
         meson.override_dependency('fmt', fmt, static: true)
     endif
 
-    if is_unix
+    if not is_libretro and is_unix
         have_oss = meson.get_compiler('c').has_header_symbol('sys/soundcard.h', 'SOUND_VERSION', required: get_option('oss'))
         if have_oss
             meson.override_dependency('oss', declare_dependency(version: 'undefined'), static: true)
@@ -553,7 +553,7 @@ if not openal.found()
         endif
     endif
 
-    if host_system == 'linux'
+    if not is_libretro and host_system == 'linux'
         require_system_alsa = get_option('alsa_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled)
         if get_option('alsa').disabled() or (get_option('alsa').auto() and require_system_alsa.enabled())
             require_system_alsa = get_option('alsa')
@@ -569,7 +569,7 @@ if not openal.found()
         endif
     endif
 
-    if is_unix
+    if not is_libretro and is_unix
         require_system_jack = get_option('jack_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled)
         if get_option('jack').disabled() or (get_option('jack').auto() and require_system_jack.enabled())
             require_system_jack = get_option('jack')
