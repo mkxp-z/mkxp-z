@@ -1469,9 +1469,9 @@ jobs:
           fi
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
           then
-            arm_neon=true
+            arm_neon=auto
           else
-            arm_neon=false
+            arm_neon=disabled
           fi
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Darm_neon=$neon -Dlibretro=true -Dlibretro_save_states=true
 
@@ -1630,9 +1630,9 @@ jobs:
           fi
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
           then
-            arm_neon=true
+            arm_neon=auto
           else
-            arm_neon=false
+            arm_neon=disabled
           fi
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Darm_neon=$neon -Dlibretro=true -Dlibretro_save_states=true
 
