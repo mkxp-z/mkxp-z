@@ -1252,7 +1252,12 @@ if not fluidsynth.found()
 endif
 global_dependencies += fluidsynth
 
-global_args += '-DMKXPZ_FLUIDSYNTH_SONAME="' + run_command(sonametool, 'fluidsynth', check: true).stdout().strip() + '"'
+fluidsynth_soname_result = run_command(sonametool, 'fluidsynth', check: false)
+if fluidsynth_soname_result.returncode() == 0
+    global_args += '-DMKXPZ_FLUIDSYNTH_SONAME="' + fluidsynth_soname_result.stdout().strip() + '"'
+else
+    warning('Dynamically loading FluidSynth is not supported on this platform')
+endif
 
 if not is_libretro
     ruby = dependency('ruby-' + get_option('mri_version'), allow_fallback: false, required: get_option('ruby_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
