@@ -1292,19 +1292,21 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ~/cross.ini
-          echo "c = '${{ matrix.arch_gcc }}-gcc'" | tee -a ~/cross.ini
-          echo "cpp = '${{ matrix.arch_gcc }}-g++'" | tee -a ~/cross.ini
-          echo "ar = '${{ matrix.arch_gcc }}-ar'" | tee -a ~/cross.ini
-          echo "cmake = 'cmake'" | tee -a ~/cross.ini
-          echo "[host_machine]" | tee -a ~/cross.ini
-          echo "system = 'windows'" | tee -a ~/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ~/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ~/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ~/cross.ini
+          sed 's/^  //' << EOF | tee -a ~/cross.toml
+            [binaries]
+            c = '${{ matrix.arch_gcc }}-gcc'
+            cpp = '${{ matrix.arch_gcc }}-g++'
+            ar = '${{ matrix.arch_gcc }}-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'windows'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
           git config --global --add safe.directory "$(pwd)"
-          CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1443,22 +1445,24 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "sys_root = '${{ runner.temp }}/sysroot'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']
+            c_ld = 'lld'
+            cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']
+            cpp_ld = 'lld'
+            ar = 'llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+            [properties]
+            sys_root = '${{ runner.temp }}/sysroot'
+            [cmake]
+            CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
+          EOF
           echo '--------------------------------------------------------------------------------'
           # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
           if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
@@ -1473,7 +1477,7 @@ jobs:
           else
             arm_neon=disabled
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1604,22 +1608,24 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "sys_root = '${{ steps.sysroot.outputs.root-path }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']
+            c_ld = 'lld'
+            cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']
+            cpp_ld = 'lld'
+            ar = 'llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+            [properties]
+            sys_root = '${{ steps.sysroot.outputs.root-path }}'
+            [cmake]
+            CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
+          EOF
           echo '--------------------------------------------------------------------------------'
           # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
           if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
@@ -1634,7 +1640,7 @@ jobs:
           else
             arm_neon=disabled
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1796,20 +1802,22 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'android'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_SYSTEM_PROCESSOR = '${{ matrix.arch_cmake }}'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']
+            ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'android'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+            [cmake]
+            CMAKE_SYSTEM_PROCESSOR = '${{ matrix.arch_cmake }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1870,18 +1878,20 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = 'arm'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = 'generic-armv7-a+neon'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = 'little'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc'
+            cpp = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++'
+            ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = 'arm'
+            cpu = 'generic-armv7-a+neon'
+            endian = 'little'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Daarch64_neon=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Daarch64_neon=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1974,20 +1984,22 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "objc = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "objcpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'darwin'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']
+            objc = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']
+            objcpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']
+            ar = 'ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'darwin'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -2051,18 +2063,20 @@ jobs:
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = 'emcc'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = 'em++'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'emar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'emscripten'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = 'wasm32'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = 'wasm32'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = 'little'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake_toolchain_file = '$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = 'emcc'
+            cpp = 'em++'
+            ar = 'emar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'emscripten'
+            cpu_family = 'wasm32'
+            cpu = 'wasm32'
+            endian = 'little'
+            [properties]
+            cmake_toolchain_file = '$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake'
+          EOF
           echo '--------------------------------------------------------------------------------'
           if [ '${{ matrix.threading }}' = 'threaded' ]
           then
@@ -2070,7 +2084,7 @@ jobs:
           else
             threaded=false
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
 
       - name: Build core
         run: |
