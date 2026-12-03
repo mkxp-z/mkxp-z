@@ -823,8 +823,8 @@ if is_libretro
 
     mpg123_options = cmake.subproject_options()
     mpg123_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
+        'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
         'BUILD_SHARED_LIBS': false,
         'BUILD_PROGRAMS': false,
         'BUILD_LIBOUT123': false,
@@ -838,10 +838,11 @@ if is_libretro
             mpg123.dependency('compat'),
         ],
         compile_args: [
+            '-D_FILE_OFFSET_BITS=64',
             '-DMPG123_NO_LARGENAME',
         ],
     )
-    mpg123_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'mpg123' / 'src' / 'include', '-DMPG123_NO_LARGENAME']
+    mpg123_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'mpg123' / 'src' / 'include', '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME']
     global_dependencies += mpg123
 
     libsndfile_internal_cflags = []
