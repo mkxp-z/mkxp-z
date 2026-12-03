@@ -2,6 +2,7 @@
 url = https://github.com/xiph/opus
 revision = v1.5.2
 depth = 1
+patch_directory = opus
 diff_files =
     opus-buildtype.patch,
     end-of-diff-files.patch
