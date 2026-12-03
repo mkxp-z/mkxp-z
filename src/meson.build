@@ -847,6 +847,11 @@ if is_libretro
 
     libsndfile_internal_cflags = []
     libsndfile_external_cflags = []
+    if ogg.type_name() == 'internal'
+        libsndfile_internal_cflags += ogg_includes
+    else
+        libsndfile_external_cflags += ogg_includes
+    endif
     if vorbis.type_name() == 'internal'
         libsndfile_internal_cflags += vorbis_includes
     else
