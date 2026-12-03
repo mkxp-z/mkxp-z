@@ -4,6 +4,7 @@ revision = 1.2.2
 depth = 1
 method = cmake
 diff_files =
+    libsndfile-deps.patch,
     libsndfile-int32.patch,
     libsndfile-ssize.patch,
     libsndfile-time.patch,
