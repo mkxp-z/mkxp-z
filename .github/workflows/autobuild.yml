@@ -1464,20 +1464,13 @@ jobs:
             CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
           EOF
           echo '--------------------------------------------------------------------------------'
-          # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
-          if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
-          then
-            lto=false
-          else
-            lto=true
-          fi
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
           then
             arm_neon=auto
           else
             arm_neon=disabled
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
@@ -1627,20 +1620,13 @@ jobs:
             CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
           EOF
           echo '--------------------------------------------------------------------------------'
-          # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
-          if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
-          then
-            lto=false
-          else
-            lto=true
-          fi
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
           then
             arm_neon=auto
           else
             arm_neon=disabled
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=$lto -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
         run: |
