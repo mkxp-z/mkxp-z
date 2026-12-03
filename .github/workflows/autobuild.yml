@@ -1340,58 +1340,92 @@ jobs:
         include:
           - arch_mkxpz: armv6
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv6zk+vfpv2
+            cpu-family: arm
+            cpu: armv6zk
             endian: little
+            distro: raspbian
+            suite: bullseye
+            cache: false
           - arch_mkxpz: armv7
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+vfpv3-d16
+            cpu-family: arm
+            cpu: armv7
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: armv7-neon
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+neon
+            cpu-family: arm
+            cpu: armv7
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: arm64
             arch_debian: arm64
-            arch_llvm: aarch64-linux-gnu
-            cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu-family: aarch64
+            cpu: aarch64
             endian: little
-          - arch_mkxpz: power8le
-            arch_debian: ppc64el
-            arch_llvm: powerpc64le-linux-gnu
-            cpu_family: ppc64
-            cpu: power8
-            endian: little
-          - arch_mkxpz: power9le
-            arch_debian: ppc64el
-            arch_llvm: powerpc64le-linux-gnu
-            cpu_family: ppc64
-            cpu: power9
-            endian: little
-          - arch_mkxpz: s390x
-            arch_debian: s390x
-            arch_llvm: s390x-linux-gnu
-            cpu_family: s390x
-            cpu: z196
-            endian: big
-          - arch_mkxpz: x86
+            distro: ubuntu
+            suite: xenial
+            cache: true
+          - arch_mkxpz: i386
             arch_debian: i386
-            arch_llvm: i386-linux-gnu
-            cpu_family: x86
+            cpu-family: x86
             cpu: i386
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: powerpc
+            arch_debian: powerpc
+            cpu-family: ppc
+            cpu: powerpc
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: ppc64
+            arch_debian: ppc64
+            cpu-family: ppc64
+            cpu: powerpc64
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: power8le
+            arch_debian: ppc64el
+            cpu-family: ppc64
+            cpu: powerpc64le
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: riscv64
+            arch_debian: riscv64
+            cpu-family: riscv64
+            cpu: riscv64
+            endian: little
+            distro: ubuntu
+            suite: jammy
+            cache: false
+          - arch_mkxpz: s390x
+            arch_debian: s390x
+            cpu-family: s390x
+            cpu: s390x
+            endian: big
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: x86_64
             arch_debian: amd64
-            arch_llvm: x86_64-linux-gnu
-            cpu_family: x86_64
+            cpu-family: x86_64
             cpu: x86_64
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: true
     steps:
       - name: Expose Actions environment
         uses: white-axe/expose-actions-environment@v1
@@ -1399,39 +1433,82 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y qemu-user-binfmt git build-essential clang llvm meson cmake nodejs npm
+          sudo apt install -y git build-essential meson cmake nodejs npm
+          if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
+          then
+            # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
+            linker=mold
+            sudo apt install -y clang llvm mold
+          else
+            linker=lld
+            sudo apt install -y clang lld llvm
+          fi
+          echo "linker=$linker" >> "$GITHUB_ENV"
           npm install @actions/artifact@4 fast-glob@3
-
-      - name: Set up sysroot
-        run: |
-          cd ${{ runner.temp }}
-          mkdir sysroot
-          curl -Lo sysroot.tar.xz https://cloud-images.ubuntu.com/xenial/current/xenial-server-cloudimg-${{ matrix.arch_debian }}-root.tar.xz
-          tar -xJf sysroot.tar.xz -C sysroot --exclude 'dev/*'
-
-          touch sysroot/dev/full
-          touch sysroot/dev/null
-          touch sysroot/dev/random
-          touch sysroot/dev/urandom
-          touch sysroot/dev/zero
-          sudo mount --bind /dev/full sysroot/dev/full
-          sudo mount --bind /dev/null sysroot/dev/null
-          sudo mount --bind /dev/random sysroot/dev/random
-          sudo mount --bind /dev/urandom sysroot/dev/urandom
-          sudo mount --bind /dev/zero sysroot/dev/zero
-          chmod 777 sysroot/tmp/
-          rm -f sysroot/etc/resolv.conf
-          cp /etc/resolv.conf sysroot/etc/
-
-          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -e -c '
-            add-apt-repository -y ppa:ubuntu-toolchain-r/test
-            apt update
-            apt install -y gcc-9 g++-9
-            cp /usr/lib/${{ matrix.arch_llvm }}/libm.so /usr/lib/${{ matrix.arch_llvm }}/libm.a
-          '
 
       - name: Checkout repository
         uses: taiki-e/checkout-action@v1
+
+      - name: Set up sysroot
+        run: |
+          sudo apt install -y debootstrap gpg qemu-user-binfmt
+
+          keyrings="$(realpath keyrings)"
+
+          cd ${{ runner.temp }}
+
+          if [ '${{ matrix.distro }}' = 'debian' ]
+          then
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/debian-ports-2019.gpg" --force-check-sig ${{ matrix.suite }} sysroot http://snapshot.debian.org/archive/debian-ports/20190901T052020Z
+          elif [ '${{ matrix.distro }}' = 'raspbian' ]
+          then
+            sudo apt install -y curl
+            if curl --retry 5 -fIL http://raspbian.raspberrypi.org/raspbian/dists/${{ matrix.suite }}/InRelease
+            then
+              repo=http://raspbian.raspberrypi.org/raspbian
+            else
+              repo=http://legacy.raspbian.org/raspbian
+            fi
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/raspbian.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+          elif [ '${{ matrix.distro }}' = 'ubuntu' ]
+          then
+            if [ '${{ matrix.cpu-family }}' = 'x86' ] || [ '${{ matrix.cpu-family }}' = 'x86_64' ]
+            then
+              repo=http://archive.ubuntu.com/ubuntu
+            else
+              repo=http://ports.ubuntu.com/ubuntu-ports
+            fi
+            if [ '${{ matrix.suite }}' = 'xenial' ] || [ '${{ matrix.suite }}' = 'bionic' ]
+            then
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+              sudo cp "$keyrings/ubuntu-toolchain-r.gpg" sysroot/
+              echo "deb $repo ${{ matrix.suite }}-updates main" | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+              echo 'deb [signed-by=/ubuntu-toolchain-r.gpg] http://ppa.launchpad.net/ubuntu-toolchain-r/test/ubuntu ${{ matrix.suite }} main' | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+            else
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+            fi
+          fi
+
+          fs_spec=$(od -N 32 -x /dev/urandom | cut -b 9- | tr -d ' \n') # 64 random lowercase hexadecimal digits
+          sudo mount -t devtmpfs $fs_spec sysroot/dev
+          sudo mount -t devpts $fs_spec sysroot/dev/pts
+          sudo mount -t tmpfs $fs_spec sysroot/dev/shm
+          sudo mount -t proc $fs_spec sysroot/proc
+          sudo mount -t tmpfs $fs_spec sysroot/tmp
+          sudo mount -t sysfs $fs_spec sysroot/sys
+          sudo rm -f sysroot/etc/resolv.conf
+          sudo cp /etc/resolv.conf sysroot/etc/
+
+          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -eo pipefail << 'EOF'
+            if [ -f /ubuntu-toolchain-r.gpg ]
+            then
+              apt update
+              apt install -y gcc-9 g++-9
+            fi
+            find /lib /usr/include /usr/lib -type l -exec ln -srf {} {} \; # Convert absolute symbolic links into relative symbolic links so that they still work after we exit the chroot jail
+          EOF
+
+          grep "^$fs_spec " /proc/mounts | cut -d ' ' -f 2 | sort -r | tr '\n' '\0' | xargs -0 -n 1 printf '%b\0' | xargs -0 -n 1 sudo umount
 
       - name: Download stage 1
         run: |
@@ -1445,17 +1522,30 @@ jobs:
 
       - name: Configure core
         run: |
+          target=${{ matrix.cpu }}-linux-gnu${{ case(matrix.cpu-family == 'arm', 'eabihf', '') }}
+          abi_flag=
+          if [ '${{ matrix.cpu-family }}' == 'ppc' ] || [ '${{ matrix.cpu-family }}' == 'ppc64' ]
+          then
+            # Ubuntu's version of Clang uses `-mabi=ieeelongdouble` by default,
+            # which causes linker errors with Ubuntu Xenial since the glibc in the sysroot is so old that it only supports `-mabi=ibmlongdouble`.
+            # Newer glibc versions support both `-mabi=ieeelongdouble` and `-mabi=ibmlongdouble`, so this won't cause issues with newer glibc.
+            abi_flag='-mabi=ibmlongdouble'
+          fi
+          if [ -n "$abi_flag" ]
+          then
+            abi_flag=", '$abi_flag'"
+          fi
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']
-            c_ld = 'lld'
-            cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']
-            cpp_ld = 'lld'
+            c = ['ccache', 'clang', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            c_ld = '$linker'
+            cpp = ['ccache', 'clang++', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            cpp_ld = '$linker'
             ar = 'llvm-ar'
             cmake = 'cmake'
             [host_machine]
             system = 'linux'
-            cpu_family = '${{ matrix.cpu_family }}'
+            cpu_family = '${{ matrix.cpu-family }}'
             cpu = '${{ matrix.cpu }}'
             endian = '${{ matrix.endian }}'
           EOF
