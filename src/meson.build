@@ -823,8 +823,8 @@ if is_libretro
 
     mpg123_options = cmake.subproject_options()
     mpg123_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
+        'CMAKE_C_FLAGS': run_command(quotetool, '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
         'BUILD_SHARED_LIBS': false,
         'BUILD_PROGRAMS': false,
         'BUILD_LIBOUT123': false,
@@ -832,11 +832,16 @@ if is_libretro
         'FIFO': false,
     })
     mpg123 = cmake.subproject('mpg123', options: mpg123_options)
-    mpg123 = declare_dependency(dependencies: [
-        mpg123.dependency('libmpg123'),
-        mpg123.dependency('compat'),
-    ])
-    mpg123_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'mpg123' / 'src' / 'include']
+    mpg123 = declare_dependency(
+        dependencies: [
+            mpg123.dependency('libmpg123'),
+            mpg123.dependency('compat'),
+        ],
+        compile_args: [
+            '-DMPG123_NO_LARGENAME',
+        ],
+    )
+    mpg123_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'mpg123' / 'src' / 'include', '-DMPG123_NO_LARGENAME']
     global_dependencies += mpg123
 
     libsndfile_internal_cflags = []
