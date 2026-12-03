@@ -22,6 +22,8 @@ jobs:
           msystem: mingw64
           install: >-
             base-devel
+            bison
+            flex
             git
             ruby
             vim
@@ -82,17 +84,3 @@ jobs:
             build/artifact/*.exe
             build/artifact/mkxp.json
             build/artifact/stdlib/
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: mingw64
-          install: >-
-            base-devel
-            bison
-            flex
-            git
-            ruby
-            vim
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-autotools
-            mingw-w64-x86_64-gcc
