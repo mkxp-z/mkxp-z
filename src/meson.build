@@ -723,6 +723,12 @@ if not openal.found()
         'sse41': sse41,
     }
     openal = subproject('openal-soft', default_options: openal_options).get_variable('openal_dep')
+    if host_system == 'android'
+        openal = declare_dependency(dependencies: [
+            openal,
+            meson.get_compiler('c').find_library('log', required: true),
+        ])
+    endif
 endif
 global_dependencies += openal
 
@@ -1263,6 +1269,12 @@ if not fluidsynth.found()
         fluidsynth_options.set_override_option(opt, val)
     endforeach
     fluidsynth = cmake.subproject('fluidsynth', options: fluidsynth_options).dependency('libfluidsynth')
+    if host_system == 'android'
+        fluidsynth = declare_dependency(dependencies: [
+            fluidsynth,
+            meson.get_compiler('c').find_library('log', required: true),
+        ])
+    endif
     meson.override_dependency('fluidsynth', fluidsynth, static: true)
 endif
 global_dependencies += fluidsynth
