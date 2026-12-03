@@ -4,6 +4,7 @@ foreach dep_name : [
     'avahi-client',
     'epoll-shim',
     'fftw3f',
+    not is_libretro ? 'flac' : '',
     'girepository-2.0',
     'gobject-introspection-1.0',
     'gthread-2.0',
@@ -15,6 +16,7 @@ foreach dep_name : [
     'libcanberra',
     'libcrypt',
     'libffado',
+    not is_libretro ? 'libmpg123' : '',
     'libpcre2-8',
     is_libretro or not is_unix ? 'libpulse' : '',
     'libpulse-simple',
@@ -26,7 +28,7 @@ foreach dep_name : [
     'ncursesw',
     'oboe',
     is_libretro or host_system != 'android' ? 'opensl' : '',
-    'opus',
+    not is_libretro ? 'opus' : '',
     is_libretro or not is_unix ? 'oss' : '',
     'portaudio',
     'roc',
@@ -751,7 +753,7 @@ else
 endif
 global_dependencies += ogg
 
-vorbis = dependency('vorbis', allow_fallback: false, method: 'pkg-config', required: get_option('vorbis_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+vorbis = dependency('vorbis', allow_fallback: false, required: get_option('vorbis_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
 if not vorbis.found()
     vorbis_internal_cflags = []
     vorbis_external_cflags = []
@@ -779,12 +781,10 @@ if not vorbis.found()
         vorbis,
         cmake.subproject('vorbis', options: vorbis_options).dependency('vorbisfile'),
     ])
-    vorbis_includes = ['-I' + meson.project_source_root() / 'subprojects' / ('libvorbis-' + vorbis.version()) / 'include']
     meson.override_dependency('vorbis', vorbis, static: true)
     meson.override_dependency('vorbisfile', vorbisfile, static: true)
 else
     vorbisfile = dependency('vorbisfile', allow_fallback: false, required: true)
-    vorbis_includes = ['-I' + vorbis.get_variable(pkgconfig: 'includedir')]
 endif
 global_dependencies += [vorbis, vorbisfile]
 
@@ -806,8 +806,7 @@ if is_libretro
         'WITH_AVX': false, # AVX is only used by the encoder (which we don't use so we don't lose performance by disabling it), and enabling it causes compilation errors when targeting PlayStation 4
     })
     flac = cmake.subproject('flac', options: flac_options).dependency('FLAC')
-    flac_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'flac' / 'include']
-    global_dependencies += flac
+    meson.override_dependency('flac', flac, static: true)
 
     opus_options = cmake.subproject_options()
     opus_options.add_cmake_defines(cmake_base_options + {
@@ -824,8 +823,7 @@ if is_libretro
         'OPUS_STACK_PROTECTOR': false,
     })
     opus = cmake.subproject('opus', options: opus_options).dependency('opus')
-    opus_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'opus' / 'include']
-    global_dependencies += opus
+    meson.override_dependency('opus', opus, static: true)
 
     mpg123_options = cmake.subproject_options()
     mpg123_options.add_cmake_defines(cmake_base_options + {
@@ -848,41 +846,16 @@ if is_libretro
             '-DMPG123_NO_LARGENAME',
         ],
     )
-    mpg123_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'mpg123' / 'src' / 'include', '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME']
-    global_dependencies += mpg123
+    meson.override_dependency('libmpg123', mpg123, static: true)
 
-    libsndfile_internal_cflags = []
-    libsndfile_external_cflags = []
-    if ogg.type_name() == 'internal'
-        libsndfile_internal_cflags += ogg_includes
-    else
-        libsndfile_external_cflags += ogg_includes
-    endif
-    if vorbis.type_name() == 'internal'
-        libsndfile_internal_cflags += vorbis_includes
-    else
-        libsndfile_external_cflags += vorbis_includes
-    endif
-    libsndfile_internal_cflags += flac_includes
-    libsndfile_internal_cflags += opus_includes
-    libsndfile_internal_cflags += mpg123_includes
-    libsndfile_options = cmake.subproject_options()
-    libsndfile_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, libsndfile_internal_cflags + libsndfile_external_cflags, check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, libsndfile_internal_cflags + libsndfile_external_cflags, check: true).stdout().strip(),
-        'BUILD_SHARED_LIBS': false,
-        'BUILD_PROGRAMS': false,
-        'BUILD_EXAMPLES': false,
-        'BUILD_REGTEST': false,
-        'BUILD_TESTING': false,
-        'ENABLE_CPACK': false,
-        'ENABLE_PACKAGE_CONFIG': false,
-        'INSTALL_PKGCONFIG_MODULE': false,
-        'ENABLE_EXTERNAL_LIBS': true,
-        'ENABLE_MPEG': true,
-        'ENABLE_EXPERIMENTAL': false,
-    })
-    global_dependencies += cmake.subproject('libsndfile', options: libsndfile_options).dependency('sndfile')
+    libsndfile_options = meson_base_options + {
+        'examples': false,
+        'programs': false,
+        'sndio': 'disabled',
+        'regtest': false,
+    }
+    libsndfile = subproject('libsndfile', default_options: libsndfile_options).get_variable('libsndfile_dep')
+    global_dependencies += libsndfile
 else
     sdl2_sound = dependency('sdl2_sound', allow_fallback: false, required: get_option('sdl_sound_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
     if not sdl2_sound.found()
