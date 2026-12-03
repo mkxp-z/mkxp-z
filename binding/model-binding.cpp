@@ -12,11 +12,6 @@
 **   m.render(bitmap, [pitch, focal, zoom, cx, cy, tx, ty,
 **                     px, py, pz, scale, yaw])
 **
-** Scene batching (shared depth buffer, correct mutual occlusion):
-**   Model.begin_scene(bitmap)       # clears color + depth
-**   a.draw([...12 numbers...]); b.draw([...])
-**   Model.end_scene                 # blits into the bitmap
-**
 ** glTF (.glb bytes, or .gltf text + {uri => bytes}) is detected automatically:
 **   m = Model.new(File.binread("x.glb"))
 **   m.animations   # => [["idle", 2.0], ...]
@@ -359,7 +354,14 @@ RB_METHOD(modelToObj) {
   return rb_str_new(text.data(), (long) text.size());
 }
 
-static Model::RenderParams parseRenderParams(VALUE params) {
+RB_METHOD(modelRender) {
+  VALUE bmpObj;
+  VALUE params;
+  rb_get_args(argc, argv, "oo", &bmpObj, &params RB_ARG_END);
+
+  Model *m = getPrivateData<Model>(self);
+  Bitmap *bmp = getPrivateDataCheck<Bitmap>(bmpObj, BitmapType);
+
   Check_Type(params, T_ARRAY);
 
   if (RARRAY_LEN(params) < 12)
@@ -385,59 +387,9 @@ static Model::RenderParams parseRenderParams(VALUE params) {
   rp.scale    = (float) v[10];
   rp.yawDeg   = (float) v[11];
 
-  return rp;
-}
-
-RB_METHOD(modelRender) {
-  VALUE bmpObj;
-  VALUE params;
-  rb_get_args(argc, argv, "oo", &bmpObj, &params RB_ARG_END);
-
-  Model *m = getPrivateData<Model>(self);
-  Bitmap *bmp = getPrivateDataCheck<Bitmap>(bmpObj, BitmapType);
-  Model::RenderParams rp = parseRenderParams(params);
-
   GFX_GUARD_EXC(m->render(*bmp, rp););
 
   return self;
-}
-
-/* Model.begin_scene(bitmap) ... model.draw(params) ... Model.end_scene */
-RB_METHOD(modelBeginScene) {
-  RB_UNUSED_PARAM;
-  VALUE bmpObj;
-  rb_get_args(argc, argv, "o", &bmpObj RB_ARG_END);
-
-  Bitmap *bmp = getPrivateDataCheck<Bitmap>(bmpObj, BitmapType);
-
-  GFX_GUARD_EXC(Model::beginScene(*bmp););
-
-  return Qnil;
-}
-
-RB_METHOD(modelEndScene) {
-  RB_UNUSED_PARAM;
-
-  GFX_GUARD_EXC(Model::endScene(););
-
-  return Qnil;
-}
-
-RB_METHOD(modelDraw) {
-  VALUE params;
-  rb_get_args(argc, argv, "o", &params RB_ARG_END);
-
-  Model *m = getPrivateData<Model>(self);
-  Model::RenderParams rp = parseRenderParams(params);
-
-  GFX_GUARD_EXC(m->draw(rp););
-
-  return self;
-}
-
-RB_METHOD(modelSceneActive) {
-  RB_UNUSED_PARAM;
-  return Model::sceneActive() ? Qtrue : Qfalse;
 }
 
 void modelBindingInit() {
@@ -462,10 +414,6 @@ void modelBindingInit() {
   _rb_define_method(klass, "set_uv", modelSetUV);
   _rb_define_method(klass, "set_depth_only", modelSetDepthOnly);
   _rb_define_method(klass, "render", modelRender);
-  _rb_define_method(klass, "draw", modelDraw);
-  rb_define_singleton_method(klass, "begin_scene", RUBY_METHOD_FUNC(modelBeginScene), -1);
-  rb_define_singleton_method(klass, "end_scene", RUBY_METHOD_FUNC(modelEndScene), -1);
-  rb_define_singleton_method(klass, "scene_active?", RUBY_METHOD_FUNC(modelSceneActive), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);
   _rb_define_method(klass, "set_pose", modelSetPose);

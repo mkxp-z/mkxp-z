@@ -94,14 +94,6 @@ public:
 	/* Renders the model into 'target' (clearing it to transparent first). */
 	void render(Bitmap &target, const RenderParams &params);
 
-	/* Scene batching: beginScene() clears 'target' + depth, draw() adds this
-	 * model to the shared depth buffer, endScene() blits the result into the
-	 * bitmap. Models drawn in one scene occlude each other correctly. */
-	static void beginScene(Bitmap &target);
-	static void endScene();
-	static bool sceneActive();
-	void draw(const RenderParams &params);
-
 private:
 	ModelPrivate *p;
 

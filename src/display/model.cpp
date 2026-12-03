@@ -891,30 +891,9 @@ std::string Model::toObj() const
 	return out;
 }
 
-/*---------------------------------------------------------------------------
- * Scene batching: several models drawn into ONE bitmap sharing ONE depth
- * buffer, so they occlude each other correctly. render() is simply
- * beginScene + draw + endScene.
- *
- * Between beginScene() and endScene() nothing else may touch GL state (the
- * Ruby side only calls draw() in between, which is always the case).
- *-------------------------------------------------------------------------*/
-struct SceneState
+void Model::render(Bitmap &target, const RenderParams &r)
 {
-	bool active;
-	Bitmap *target;
-	int w, h;
-
-	SceneState() : active(false), target(0), w(0), h(0) {}
-};
-
-static SceneState scene;
-
-void Model::beginScene(Bitmap &target)
-{
-	if (scene.active)
-		throw Exception(Exception::MKXPError,
-		                "Model: begin_scene called twice (missing end_scene)");
+	guardDisposed();
 
 	if (target.isDisposed())
 		throw Exception(Exception::RGSSError, "disposed bitmap");
@@ -926,6 +905,15 @@ void Model::beginScene(Bitmap &target)
 
 	if (W <= 0 || H <= 0)
 		return;
+
+	/* Same camera math as the Ruby DSOverworld::Camera */
+	const float pitch = r.pitchDeg * kPi / 180.f;
+	const float sinP = sinf(pitch);
+	const float cosP = cosf(pitch);
+	const float zoom = r.zoom > 0.01f ? r.zoom : 0.01f;
+	const float camH = r.focal * sinP / zoom;
+	const float g0 = camH / tanf(pitch);
+	const float yaw = r.yawDeg * kPi / 180.f;
 
 	ModelShader &shader = shState->shaders().model;
 	shader.ensureInit();
@@ -942,63 +930,9 @@ void Model::beginScene(Bitmap &target)
 	gl.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	gl.Enable(GL_DEPTH_TEST);
 
-	scene.active = true;
-	scene.target = &target;
-	scene.w = W;
-	scene.h = H;
-}
-
-void Model::endScene()
-{
-	if (!scene.active)
-		return;
-
-	ScratchTarget &s = ScratchTarget::get(scene.w, scene.h);
-
-	gl.Disable(GL_DEPTH_TEST);
-
-	glState.clearColor.pop();
-	glState.blend.pop();
-	glState.viewport.pop();
-	glState.scissorTest.pop();
-
-	Bitmap *target = scene.target;
-	const int W = scene.w;
-	const int H = scene.h;
-
-	scene.active = false;
-	scene.target = 0;
-
-	if (!target->isDisposed())
-		target->blitFromTexFBO(s.tf, IntRect(0, 0, W, H), 0, 0);
-}
-
-bool Model::sceneActive()
-{
-	return scene.active;
-}
-
-void Model::draw(const RenderParams &r)
-{
-	guardDisposed();
-
-	if (!scene.active)
-		return;
-
-	/* Same camera math as the Ruby DSOverworld::Camera */
-	const float pitch = r.pitchDeg * kPi / 180.f;
-	const float sinP = sinf(pitch);
-	const float cosP = cosf(pitch);
-	const float zoom = r.zoom > 0.01f ? r.zoom : 0.01f;
-	const float camH = r.focal * sinP / zoom;
-	const float g0 = camH / tanf(pitch);
-	const float yaw = r.yawDeg * kPi / 180.f;
-
-	ModelShader &shader = shState->shaders().model;
-
 	shader.bind();
 	shader.setCamera(sinP, cosP, r.focal, camH, g0, r.centerX, r.centerY);
-	shader.setTarget(r.targetX, r.targetY, scene.w, scene.h);
+	shader.setTarget(r.targetX, r.targetY, W, H);
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
 
 	if (p->poseDirty)
@@ -1043,29 +977,15 @@ void Model::draw(const RenderParams &r)
 	}
 
 	GLMeta::vaoUnbind(p->vao);
-}
 
-void Model::render(Bitmap &target, const RenderParams &r)
-{
-	guardDisposed();
+	gl.Disable(GL_DEPTH_TEST);
 
-	if (scene.active)
-		throw Exception(Exception::MKXPError,
-		                "Model: render called inside begin_scene/end_scene");
+	glState.clearColor.pop();
+	glState.blend.pop();
+	glState.viewport.pop();
+	glState.scissorTest.pop();
 
-	beginScene(target);
-
-	try
-	{
-		draw(r);
-	}
-	catch (...)
-	{
-		endScene();
-		throw;
-	}
-
-	endScene();
+	target.blitFromTexFBO(s.tf, IntRect(0, 0, W, H), 0, 0);
 }
 
 void Model::releaseResources()
