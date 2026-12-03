@@ -1458,10 +1458,6 @@ jobs:
             cpu_family = '${{ matrix.cpu_family }}'
             cpu = '${{ matrix.cpu }}'
             endian = '${{ matrix.endian }}'
-            [properties]
-            sys_root = '${{ runner.temp }}/sysroot'
-            [cmake]
-            CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
           EOF
           echo '--------------------------------------------------------------------------------'
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
@@ -1614,10 +1610,6 @@ jobs:
             cpu_family = '${{ matrix.cpu_family }}'
             cpu = '${{ matrix.cpu }}'
             endian = '${{ matrix.endian }}'
-            [properties]
-            sys_root = '${{ steps.sysroot.outputs.root-path }}'
-            [cmake]
-            CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'
           EOF
           echo '--------------------------------------------------------------------------------'
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
