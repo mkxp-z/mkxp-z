@@ -49,6 +49,8 @@ endforeach
 
 cmake_base_options = {
     'CMAKE_POLICY_VERSION_MINIMUM': '3.10',
+    'CMAKE_ANDROID_API': android_api_level,
+    'CMAKE_ANDROID_NDK': android_ndk_root,
     'CMAKE_OSX_SYSROOT': '/nonexistent',
     'CMAKE_C_STANDARD': common.get_variable('c_std').replace('-std=c', '').replace('-std=gnu', ''),
     'CMAKE_CXX_STANDARD': common.get_variable('cpp_std').replace('-std=c++', '').replace('-std=gnu++', ''),
