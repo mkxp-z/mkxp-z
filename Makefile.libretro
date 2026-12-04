@@ -261,18 +261,18 @@ else
 endif
 ifeq ($(MKXPZ_SYSTEM),darwin)
 ifeq ($(MKXPZ_OBJC),)
-	echo "c = '$(OBJC)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objc = '$(OBJC)'" >> $(MKXPZ_CROSS_FILE)
 else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_OBJC))),)
-	echo "c = $(MKXPZ_OBJC)" >> $(MKXPZ_CROSS_FILE)
+	echo "objc = $(MKXPZ_OBJC)" >> $(MKXPZ_CROSS_FILE)
 else
-	echo "c = '$(MKXPZ_OBJC)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objc = '$(MKXPZ_OBJC)'" >> $(MKXPZ_CROSS_FILE)
 endif
 ifeq ($(MKXPZ_OBJCXX),)
-	echo "cpp = '$(OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objcpp = '$(OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
 else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_OBJCXX))),)
-	echo "cpp = $(MKXPZ_OBJCXX)" >> $(MKXPZ_CROSS_FILE)
+	echo "objcpp = $(MKXPZ_OBJCXX)" >> $(MKXPZ_CROSS_FILE)
 else
-	echo "cpp = '$(MKXPZ_OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objcpp = '$(MKXPZ_OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
 endif
 endif
 ifeq ($(MKXPZ_SYSTEM),windows)
