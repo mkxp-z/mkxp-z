@@ -873,6 +873,7 @@ else
             ],
             link_args: global_link_args,
             override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+            pic: use_pic,
             win_subsystem: get_option('steamshim_debug') ? 'console' : 'windows',
             build_rpath: rpath,
             install_rpath: rpath,
@@ -894,6 +895,7 @@ else
         objc_args: global_args + global_objc_args,
         objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
         override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+        pic: use_pic,
     )
 
     executable(
@@ -965,6 +967,7 @@ else
                 ],
                 link_args: global_link_args,
                 override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+                pic: use_pic,
                 win_subsystem: get_option('steamshim_debug') ? 'console' : 'windows',
                 build_rpath: rpath,
                 install_rpath: rpath,
