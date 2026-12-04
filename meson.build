@@ -798,19 +798,30 @@ if is_libretro
         global_dependencies_processed = global_dependencies
     endif
 
+    libmkxp = static_library(
+        meson.project_name(),
+        sources: global_sources,
+        dependencies: global_dependencies_processed,
+        include_directories: global_include_dirs,
+        c_args: global_args,
+        cpp_args: global_args + global_cpp_args,
+        objc_args: global_args + global_objc_args,
+        objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
+        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+        pic: use_pic,
+        gnu_symbol_visibility: 'hidden',
+    )
+
     libretro = build_target(
         meson.project_name() + '_libretro',
         name_prefix: '',
+        sources: [
+            git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
+        ],
+        link_with: libmkxp,
         target_type: core_is_static ? 'static_library' : 'shared_library',
-        dependencies: global_dependencies_processed,
-        c_args: global_args,
-        cpp_args: global_args + global_cpp_args,
         link_args: global_link_args,
-        pic: use_pic,
-        gnu_symbol_visibility: 'hidden',
         install: true, # Prevents Meson from creating thin archives; see https://github.com/mesonbuild/meson/issues/9479
-        include_directories: global_include_dirs,
-        sources: global_sources,
     )
 else
     rpath = meson.get_compiler('cpp').get_linker_id().split('.')[0] == 'ld64' ? '@loader_path' : '$ORIGIN'
