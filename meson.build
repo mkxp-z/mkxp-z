@@ -818,7 +818,7 @@ if is_libretro
         sources: [
             git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
         ],
-        link_with: libmkxp,
+        link_whole: libmkxp,
         pic: use_pic,
         target_type: core_is_static ? 'static_library' : 'shared_library',
         link_args: global_link_args,
