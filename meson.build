@@ -819,6 +819,7 @@ if is_libretro
             git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
         ],
         link_with: libmkxp,
+        pic: use_pic,
         target_type: core_is_static ? 'static_library' : 'shared_library',
         link_args: global_link_args,
         install: true, # Prevents Meson from creating thin archives; see https://github.com/mesonbuild/meson/issues/9479
@@ -907,6 +908,7 @@ else
         link_with: libmkxp,
         include_directories: global_include_dirs,
         link_args: global_link_args,
+        pic: use_pic,
         win_subsystem: 'windows',
         build_rpath: rpath,
         install_rpath: rpath,
