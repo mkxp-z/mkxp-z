@@ -1358,8 +1358,8 @@ if is_libretro
     endif
 
     # If possible, stop the linker from reexporting the symbols from the static libraries we use (e.g. zlib)
-    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--version-script,' + meson.current_source_dir() / 'libretro/link.T') # Only works with GNU linker and LLVM linker
-        global_link_args += '-Wl,--version-script,' + meson.current_source_dir() / 'libretro/link.T'
+    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T') # Only works with GNU linker and LLVM linker
+        global_link_args += '-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T'
     endif
 endif
 
