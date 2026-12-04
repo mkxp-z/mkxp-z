@@ -1296,6 +1296,7 @@ jobs:
             [binaries]
             c = '${{ matrix.arch_gcc }}-gcc'
             cpp = '${{ matrix.arch_gcc }}-g++'
+            windres = '${{ matrix.arch_gcc }}-windres'
             ar = '${{ matrix.arch_gcc }}-ar'
             cmake = 'cmake'
             [host_machine]

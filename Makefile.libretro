@@ -275,6 +275,15 @@ else
 	echo "cpp = '$(MKXPZ_OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
 endif
 endif
+ifeq ($(MKXPZ_SYSTEM),windows)
+ifeq ($(MKXPZ_WINDRES),)
+	echo "windres = '$(WINDRES)'" >> $(MKXPZ_CROSS_FILE)
+else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_WINDRES))),)
+	echo "windres = $(MKXPZ_WINDRES)" >> $(MKXPZ_CROSS_FILE)
+else
+	echo "windres = '$(MKXPZ_WINDRES)'" >> $(MKXPZ_CROSS_FILE)
+endif
+endif
 ifeq ($(MKXPZ_AR),)
 	echo "ar = '$(AR)'" >> $(MKXPZ_CROSS_FILE)
 else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_AR))),)
