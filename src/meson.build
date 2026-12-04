@@ -810,7 +810,7 @@ if is_libretro
     flac = cmake.subproject('flac', options: flac_options)
     flac = declare_dependency(
         dependencies: [
-            flac.dependency('FLAC')
+            flac.dependency('FLAC'),
         ],
         compile_args: [
             '-D_FILE_OFFSET_BITS=64',
