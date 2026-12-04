@@ -791,8 +791,6 @@ global_dependencies += [vorbis, vorbisfile]
 if is_libretro
     flac_options = cmake.subproject_options()
     flac_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', check: true).stdout().strip(),
         'BUILD_SHARED_LIBS': false,
         'BUILD_CXXLIBS': false,
         'BUILD_PROGRAMS': false,
@@ -807,15 +805,7 @@ if is_libretro
         'WITH_STACK_PROTECTOR': false,
         'WITH_AVX': false, # AVX is only used by the encoder (which we don't use so we don't lose performance by disabling it), and enabling it causes compilation errors when targeting PlayStation 4
     })
-    flac = cmake.subproject('flac', options: flac_options)
-    flac = declare_dependency(
-        dependencies: [
-            flac.dependency('FLAC'),
-        ],
-        compile_args: [
-            '-D_FILE_OFFSET_BITS=64',
-        ],
-    )
+    flac = cmake.subproject('flac', options: flac_options).dependency('FLAC')
     meson.override_dependency('flac', flac, static: true)
 
     opus_options = cmake.subproject_options()
