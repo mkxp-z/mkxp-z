@@ -46,6 +46,14 @@ link_test_args = []
 c_std = 'gnu11,c11'
 cpp_std = 'gnu++14,c++14'
 
+# A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
+# so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
+# since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
+if is_libretro and get_option('b_lto') and host_machine.system() not in ['android', 'darwin', 'emscripten']
+    add_global_arguments(meson.get_compiler('c').first_supported_argument('-ffat-lto-objects'), language: 'c')
+    add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects'), language: 'cpp')
+endif
+
 if is_libretro
     global_cpp_args += '-fno-rtti'
 endif
@@ -137,13 +145,6 @@ endif
 
 if sizeof['void*'] <= 4
     global_args += '-DMKXPZ_32_BIT_POINTER'
-endif
-
-# A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
-# so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
-# since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
-if is_libretro and get_option('b_lto') and host_system != 'android' and host_system != 'darwin' and not is_emscripten and compilers['c'].has_argument('-ffat-lto-objects')
-    global_args += '-ffat-lto-objects'
 endif
 
 if is_vitasdk
