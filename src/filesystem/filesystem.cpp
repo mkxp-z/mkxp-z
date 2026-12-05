@@ -42,6 +42,7 @@
 #endif // MKXPZ_RETRO
 
 #include <algorithm>
+#include <array>
 #include <stack>
 #include <string>
 #include <stdio.h>
