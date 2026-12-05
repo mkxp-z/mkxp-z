@@ -40,7 +40,6 @@
 #include <fluidsynth.h>
 #include <punycode.h>
 
-#include "mkxp-polyfill.h" // std::mutex, std::stof, std::strtoul, std::to_string
 #include "git-hash.h"
 #include "binding-sandbox-hash.h"
 

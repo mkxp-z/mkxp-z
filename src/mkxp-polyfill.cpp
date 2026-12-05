@@ -25,7 +25,6 @@ extern "C" int isascii(int c) {
 }
 #endif
 
-#include "mkxp-polyfill.h"
 #include <cassert>
 #include <cstring>
 
@@ -271,7 +270,7 @@ struct mkxp_sem_private {
 };
 #endif
 
-extern "C" int mkxp_mutex_init(mkxp_mutex_t *mutex, bool recursive) {
+extern "C" int mkxp_mutex_init(mkxp_mutex_t *mutex, int recursive) {
 #ifndef MKXPZ_NO_STD_MUTEX
     mutex->recursive = recursive;
     if (recursive) {
@@ -526,9 +525,9 @@ extern "C" int mkxp_sem_wait(mkxp_sem_t *sem) {
 #endif
 }
 
-extern "C" void mkxp_sleep_ms(uint32_t milliseconds) {
+extern "C" void mkxp_sleep_ms(unsigned int milliseconds) {
 #ifndef MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR
-    std::this_thread::sleep_for(std::chrono::duration<uint32_t, std::milli>(milliseconds));
+    std::this_thread::sleep_for(std::chrono::duration<unsigned int, std::milli>(milliseconds));
 #elif !defined(MKXPZ_NO_USLEEP)
     usleep((useconds_t)1000 * (useconds_t)milliseconds);
 #elif !defined(MKXPZ_NO_NANOSLEEP)

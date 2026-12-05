@@ -3,4 +3,5 @@ url = https://github.com/boostorg/assert
 revision = boost-1.90.0
 depth = 1
 patch_directory = boost_assert
-diff_files = boost_assert-snprintf.patch
+diff_files =
+    end-of-diff-files.patch

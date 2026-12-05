@@ -1,1 +1,2 @@
-option('libretro', type: 'boolean')
+option('extra_base_cflags', type: 'array')
+option('extra_base_cppflags', type: 'array')

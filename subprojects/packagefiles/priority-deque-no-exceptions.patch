@@ -2,15 +2,6 @@
 
 --- a/interval_heap.hpp
 +++ b/interval_heap.hpp
-@@ -45,7 +45,7 @@
- #if (BOOST_HEAP_INTERVAL_HEAP_USE_STD_THREAD == true)
- #include <thread>
- #endif
--
-+#include "../../src/mkxp-polyfill.h"
- namespace boost {
- namespace heap {
- //------------------------------User-Accessible---------------------------------
 @@ -356,7 +356,7 @@ Iterator is_interval_heap_until (Iterator first, Iterator last, Compare compare)
  
    Offset index = static_cast<Offset>(0);

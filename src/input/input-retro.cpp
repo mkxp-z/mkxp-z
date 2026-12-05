@@ -24,7 +24,6 @@
 #include "core.h"
 #include "sharedstate.h"
 #include "graphics.h"
-#include "mkxp-polyfill.h" // std::lround
 
 #define JOYPAD_BUTTON_MAX 16
 #define REPEAT_START (rgssVer >= 2 ? 0.375 : 0.400)

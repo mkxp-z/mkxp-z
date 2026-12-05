@@ -21,8 +21,6 @@
 
 #include "filesystem.h"
 
-#include "mkxp-polyfill.h" // snprintf
-
 #include "util/boost-hash.h"
 #include "util/debugwriter.h"
 #include "util/exception.h"

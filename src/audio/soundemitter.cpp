@@ -21,8 +21,6 @@
 
 #include "soundemitter.h"
 
-#include "mkxp-polyfill.h" // snprintf
-
 #include "sharedstate.h"
 #include "filesystem.h"
 #include "exception.h"

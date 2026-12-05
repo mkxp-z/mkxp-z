@@ -29,7 +29,6 @@
 #  include "stb_image_malloc.h"
 #  include <stb_image.h>
 #  include FT_STROKER_H
-#  include "mkxp-polyfill.h" // std::lround, std::round, std::to_string
 #  include "sandbox-serial-util.h"
 #else
 #  include <SDL.h>

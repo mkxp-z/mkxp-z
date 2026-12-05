@@ -48,7 +48,6 @@
 #ifdef MKXPZ_RETRO
 #  include <memory>
 #  include "core.h"
-#  include "mkxp-polyfill.h"
 #  include "sandbox-serial-util.h"
 #else
 #  include <SDL.h>

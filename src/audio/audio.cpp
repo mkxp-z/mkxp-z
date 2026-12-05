@@ -28,8 +28,6 @@
 #include "eventthread.h"
 #include "forced-assert.h"
 
-#include "mkxp-polyfill.h" // std::to_string
-
 #include <string>
 #include <utility>
 #include <vector>

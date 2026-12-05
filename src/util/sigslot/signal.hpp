@@ -1,7 +1,6 @@
 #pragma once
 #include <atomic>
 #include <memory>
-#include "mkxp-polyfill.h"
 #include <type_traits>
 #include <utility>
 #include <thread>

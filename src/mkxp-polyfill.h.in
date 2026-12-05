@@ -22,16 +22,185 @@
 #ifndef MKXPZ_POLYFILL_H
 #define MKXPZ_POLYFILL_H
 
-#include <math.h>
-#include <tgmath.h>
-#include <stdarg.h>
-#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
+/* Defined if this is a libretro build of mkxp-z, otherwise undefined. */
+#mesondefine MKXPZ_RETRO
 
-#if defined(__APPLE__) && !defined(MKXPZ_NO_SEMAPHORE_H)
-#  define MKXPZ_NO_SEMAPHORE_H
+/* Defined if C++ exceptions are disabled or unsupported, otherwise undefined. */
+#mesondefine MKXPZ_NO_EXCEPTIONS
+
+/* Defined if the sprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SPRINTF
+
+/* Defined if the snprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SNPRINTF
+
+/* Defined if the vsprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_VSPRINTF
+
+/* Defined if the vsnprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_VSNPRINTF
+
+/* Defined if the std::sprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_SPRINTF
+
+/* Defined if the std::snprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_SNPRINTF
+
+/* Defined if the std::vsprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_VSPRINTF
+
+/* Defined if the std::vsnprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_VSNPRINTF
+
+/* Defined if the std::round function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_ROUND
+
+/* Defined if the std::lround function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_LROUND
+
+/* Defined if the std::copysign function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_COPYSIGN
+
+/* Defined if the std::cbrt function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CBRT
+
+/* Defined if the std::log2 function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_LOG2
+
+/* Defined if the std::to_string function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_TO_STRING
+
+/* Defined if the std::stoi function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOI
+
+/* Defined if the std::stol function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOL
+
+/* Defined if the std::stoll function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOLL
+
+/* Defined if the std::stoul function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOUL
+
+/* Defined if the std::stoull function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOULL
+
+/* Defined if the std::stof function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOF
+
+/* Defined if the std::stod function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOD
+
+/* Defined if the std::stold function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOLD
+
+/* Defined if the std::mutex class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_MUTEX
+
+/* Defined if the std::mutex class or the std::condition_variable_any class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CONDITION_VARIABLE_ANY
+
+/* Defined if the std::recursive_mutex class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_RECURSIVE_MUTEX
+
+/* Defined if the std::atomic<uint64_t> class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_ATOMIC_UINT64_T
+
+/* Defined if the std::thread class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THREAD
+
+/* Defined if the std::this_thread::yield function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THIS_THREAD_YIELD
+
+/* Defined if the std::this_thread::sleep_for function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR
+
+/* Defined if the usleep function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_USLEEP
+
+/* Defined if the nanosleep function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_NANOSLEEP
+
+/* Defined if POSIX mutexes and POSIX condition variables are not both available and we are building for devkitARM (i.e. Nintendo 3DS), otherwise undefined. */
+#mesondefine MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX
+
+/* Defined if POSIX mutexes and POSIX condition variables are not both available and we aren't building for devkitARM, otherwise undefined. */
+#mesondefine MKXPZ_NO_PTHREAD_H_MUTEX
+
+/* Defined if POSIX semaphores are unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SEMAPHORE_H
+
+/* Defined if Grand Central Dispatch semaphores are unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_DISPATCH_DISPATCH_H
+
+/* Defined if POSIX threads are unavailable and we are building for devkitARM (i.e. Nintendo 3DS), otherwise undefined. */
+#mesondefine MKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD
+
+/* Defined if POSIX threads are unavailable and we aren't building for devkitARM, otherwise undefined. */
+#mesondefine MKXPZ_NO_PTHREAD_H_THREAD
+
+/* Defined if the posix_memalign function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_POSIX_MEMALIGN
+
+/* Defined if the _aligned_malloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_MALLOC
+
+/* Defined if the aligned_alloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_ALLOC
+
+/* Defined if the std::aligned_alloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_STD_ALIGNED_ALLOC
+
+/* Defined if the overload of the C++ new[] operator that allocates memory with a specified alignment is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_OPERATOR_NEW
+
+/* Defined if the fsync function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_FSYNC
+
+/* Defined if the isascii function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_ISASCII
+
+/* Defined if the memccpy function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_MEMCCPY
+
+/* Defined if the std::bad_optional_access class is unavailable on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS
+
+/* Defined if the std::bad_variant_access class is unavailable on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_BAD_VARIANT_ACCESS
+
+#if defined(MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS) || defined(MKXPZ_NO_STD_BAD_VARIANT_ACCESS)
+#  define _LIBCPP_DISABLE_AVAILABILITY
+#endif
+
+/* Defined if the overload of the C++ new operator that allocates memory with a specified alignment is available on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW
+
+/* Defined if the clock_gettime function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_CLOCK_GETTIME
+
+/* Defined if the clock_getres function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_CLOCK_GETRES
+
+/* Defined if the std::chrono::system_clock::now function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW
+
+/* Defined if the gmtime_r function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_R
+
+/* Defined if the gmtime_s function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_S
+
+/* Defined if the Windows version of the gmtime_s function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_S_WOE32
+
+#if defined(MKXPZ_NO_STD_MUTEX) && defined(MKXPZ_NO_PTHREAD_H_MUTEX)
+#  define MKXPZ_NO_MUTEX
+#  define MKXPZ_NO_THREADED_AUDIO
+#endif
+
+#if defined(MKXPZ_NO_MUTEX) || (defined(MKXPZ_NO_STD_THREAD) && defined(MKXPZ_NO_PTHREAD_H_THREAD))
+#  define MKXPZ_NO_THREAD
 #endif
 
 #if !defined(MKXPZ_NO_PTHREAD_H_MUTEX) || !defined(MKXPZ_NO_PTHREAD_H_THREAD)
@@ -69,7 +238,7 @@
 #ifndef MKXPZ_NO_STD_MUTEX
 typedef struct {
     void *inner;
-    bool recursive;
+    int recursive;
 } mkxp_mutex_t;
 typedef void *mkxp_cond_t;
 #elif defined(MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX)
@@ -79,15 +248,15 @@ typedef struct {
         _LOCK_T light;
         _LOCK_RECURSIVE_T recursive;
     } inner;
-    bool recursive;
+    int recursive;
 } mkxp_mutex_t;
-typedef int32_t mkxp_cond_t;
+typedef int mkxp_cond_t;
 #elif !defined(MKXPZ_NO_PTHREAD_H_MUTEX)
 typedef pthread_mutex_t mkxp_mutex_t;
 typedef pthread_cond_t mkxp_cond_t;
 #else
 typedef unsigned int mkxp_mutex_t;
-typedef bool mkxp_cond_t;
+typedef int mkxp_cond_t;
 #endif
 
 #ifndef MKXPZ_NO_SEMAPHORE_H
@@ -110,7 +279,7 @@ typedef void *mkxp_thread_id_t;
 typedef pthread_t mkxp_thread_t;
 typedef pthread_t mkxp_thread_id_t;
 #else
-typedef uint8_t mkxp_thread_id_t;
+typedef char mkxp_thread_id_t;
 #endif
 
 #ifdef __cplusplus
@@ -155,7 +324,7 @@ void *mkxp_aligned_malloc(size_t alignment, size_t size);
 
 void mkxp_aligned_free(void *ptr, size_t alignment);
 
-int mkxp_mutex_init(mkxp_mutex_t *mutex, bool recursive);
+int mkxp_mutex_init(mkxp_mutex_t *mutex, int recursive);
 
 int mkxp_mutex_destroy(mkxp_mutex_t *mutex);
 
@@ -181,7 +350,7 @@ int mkxp_sem_post(mkxp_sem_t *sem);
 
 int mkxp_sem_wait(mkxp_sem_t *sem);
 
-void mkxp_sleep_ms(uint32_t milliseconds);
+void mkxp_sleep_ms(unsigned int milliseconds);
 
 mkxp_thread_id_t mkxp_thread_self(void);
 
@@ -522,4 +691,4 @@ namespace std {
 #  endif
 #endif
 
-#endif // MKXPZ_POLYFILL_H
+#endif /* MKXPZ_POLYFILL_H */

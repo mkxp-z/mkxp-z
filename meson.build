@@ -34,74 +34,20 @@ is_orbisdev = core_is_static and host_cpu_family == 'x86_64'
 # Position-independent code is not supported on some platforms where we need to build a static library, e.g. https://github.com/vitasdk/vita-toolchain/issues/264
 use_pic = is_devkita64 or not core_is_static
 
-global_sources = []
-global_dependencies = []
-global_include_dirs = []
-global_args = []
-global_cpp_args = []
-global_objc_args = ['-fobjc-arc', '-fobjc-weak']
-global_objcpp_args = []
-global_link_args = []
-link_test_args = []
-c_std = 'gnu11,c11'
-cpp_std = 'gnu++14,c++14'
+android_api_level = host_system == 'android' ? compilers['c'].get_define('__ANDROID_API__').to_int() : 0
+android_ndk_root = host_system == 'android' ? run_command(compilers['c'], '-print-file-name=sysroot', check: true).stdout().strip() / '..' / '..' / '..' / '..' / '..'  : ''
+
+extra_base_cflags = []
+extra_base_cppflags = []
 
 # A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
 # so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
 # since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
 if is_libretro and get_option('b_lto') and host_machine.system() not in ['android', 'darwin', 'emscripten']
     add_global_arguments(meson.get_compiler('c').first_supported_argument('-ffat-lto-objects'), language: 'c')
+    extra_base_cflags += meson.get_compiler('c').first_supported_argument('-ffat-lto-objects')
     add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects'), language: 'cpp')
-endif
-
-if is_libretro
-    global_cpp_args += '-fno-rtti'
-endif
-
-common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std})
-cmake = import('cmake')
-python = common.get_variable('python')
-embedtool = common.get_variable('embedtool')
-quotetool = common.get_variable('quotetool')
-sonametool = common.get_variable('sonametool')
-
-sizeof = {'void*': compilers['cpp'].sizeof('void*'),
-          'long': compilers['cpp'].sizeof('long')
-         }
-if sizeof['void*'] <= 0
-    error('Failed to detect size of void*')
-endif
-if sizeof['long'] <= 0
-    error('Failed to detect size of long')
-endif
-win64 = (sizeof['void*'] != sizeof['long'])
-android_api_level = host_system == 'android' ? compilers['c'].get_define('__ANDROID_API__').to_int() : 0
-android_ndk_root = host_system == 'android' ? run_command(compilers['c'], '-print-file-name=sysroot', check: true).stdout().strip() / '..' / '..' / '..' / '..' / '..'  : ''
-
-global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
-
-global_args += '-DHAVE_NANOSLEEP'
-
-if get_option('gfx_backend') == 'gl'
-    use_gles_by_default = false
-elif get_option('gfx_backend') == 'gles'
-    use_gles_by_default = true
-elif host_system == 'android'
-    use_gles_by_default = true
-elif host_system == 'darwin'
-    # If the host machine is macOS (as opposed to iOS, tvOS, etc.), use OpenGL by default, otherwise use OpenGL ES by default
-    use_gles_by_default = meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) == 0
-elif is_unix
-    use_gles_by_default = host_machine.cpu_family() in ['arm', 'aarch64']
-else
-    use_gles_by_default = false
-endif
-if use_gles_by_default
-    global_args += '-DMKXPZ_USE_GLES_BY_DEFAULT'
-endif
-
-if host_system in ['windows', 'cygwin'] and host_machine.cpu_family() == 'x86'
-    global_args += '-masm=intel'
+    extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects')
 endif
 
 have_any_mutex = true
@@ -112,69 +58,16 @@ have_pthread_mutex = true
 have_std_thread = true
 have_pthread_thread = true
 
-if is_libretro
-    libretro_stage1_path = get_option('libretro_stage1_path')
-
-    global_args += '-DMKXPZ_RETRO'
-    # https://github.com/android/ndk/issues/442
-    if host_system == 'android' and sizeof['void*'] == 4 and android_api_level < 24
-        global_args += '-D_FILE_OFFSET_BITS=32'
-    else
-        global_args += '-D_FILE_OFFSET_BITS=64'
-    endif
-    global_args += '-D_TIME_BITS=64'
-
-    if not get_option('libretro_save_states')
-        global_args += '-DMKXPZ_RETRO_NO_SAVE_STATES'
-    endif
-
-    wasi_target = import('fs').read(libretro_stage1_path / 'ruby/mkxp-sandbox-ruby-target.txt').strip()
-    if wasi_target.endswith('-wasip1') or wasi_target.endswith('-wasip1-threads') or wasi_target.endswith('-wasi') or wasi_target.endswith('-wasi-threads')
-        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
-        global_args += '-DMKXPZ_WASI_VERSION_MINOR=1'
-    elif wasi_target.endswith('-wasip2')
-        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
-        global_args += '-DMKXPZ_WASI_VERSION_MINOR=2'
-    else
-        error('Unsupported WASI target "' + wasi_target + '".')
-    endif
-    message('WASI target: "' + wasi_target + '"')
-else
-    global_args += '-DHAVE_NANOSLEEP'
-endif
-
-if sizeof['void*'] <= 4
-    global_args += '-DMKXPZ_32_BIT_POINTER'
-endif
-
-if is_vitasdk
-    global_args += '-mfpu=neon'
-endif
-
-if is_vitasdk
-    global_args += '-mword-relocations'
-endif
-
-if is_devkitarm
-    global_args += '-march=armv6k'
-    global_args += '-mtune=mpcore'
-    global_args += '-mfloat-abi=hard'
-    global_args += '-marm'
-    global_args += '-mfpu=vfp'
-    global_args += '-mtp=soft'
-endif
-
-if is_devkita64
-    global_args += '-march=armv8-a'
-    global_args += '-mtune=cortex-a57'
-    global_args += '-mtp=soft'
-    global_args += '-ftls-model=local-exec'
-endif
+link_test_args = []
 
 # The PlayStation 4 toolchain won't link most programs without either `-r` or `-Wl,--gc-sections`
 if is_orbisdev
     link_test_args += '-r'
 endif
+
+mkxp_polyfill_config = configuration_data()
+
+mkxp_polyfill_config.set('MKXPZ_RETRO', is_libretro)
 
 if is_emscripten
     if get_option('emscripten_threaded')
@@ -190,143 +83,59 @@ if host_endian == 'big'
 endif
 
 if is_emscripten or core_is_static or not compilers['cpp'].compiles('struct E {}; int main() { throw E(); }', name: 'C++ exceptions support check')
-    global_cpp_args += '-fno-exceptions'
-    global_args += '-DMKXPZ_NO_EXCEPTIONS'
+    mkxp_polyfill_config.set('MKXPZ_NO_EXCEPTIONS', true)
     global_args += '-DBOOST_NO_EXCEPTIONS'
 endif
 
-if not compilers['cpp'].has_header_symbol('stdio.h', 'sprintf')
-    global_args += '-DMKXPZ_NO_SPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'snprintf')
-    global_args += '-DMKXPZ_NO_SNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'vsprintf')
-    global_args += '-DMKXPZ_NO_VSPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'vsnprintf')
-    global_args += '-DMKXPZ_NO_VSNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::sprintf')
-    global_args += '-DMKXPZ_NO_STD_SPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::snprintf')
-    global_args += '-DMKXPZ_NO_STD_SNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::vsprintf')
-    global_args += '-DMKXPZ_NO_STD_VSPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::vsnprintf')
-    global_args += '-DMKXPZ_NO_STD_VSNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::round')
-    global_args += '-DMKXPZ_NO_STD_ROUND'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::lround')
-    global_args += '-DMKXPZ_NO_STD_LROUND'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::copysign')
-    global_args += '-DMKXPZ_NO_STD_COPYSIGN'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::cbrt')
-    global_args += '-DMKXPZ_NO_STD_CBRT'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::log2')
-    global_args += '-DMKXPZ_NO_STD_LOG2'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::to_string')
-    global_args += '-DMKXPZ_NO_STD_TO_STRING'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoi')
-    global_args += '-DMKXPZ_NO_STD_STOI'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stol')
-    global_args += '-DMKXPZ_NO_STD_STOL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoll')
-    global_args += '-DMKXPZ_NO_STD_STOLL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoul')
-    global_args += '-DMKXPZ_NO_STD_STOUL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoull')
-    global_args += '-DMKXPZ_NO_STD_STOULL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stof')
-    global_args += '-DMKXPZ_NO_STD_STOF'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stod')
-    global_args += '-DMKXPZ_NO_STD_STOD'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stold')
-    global_args += '-DMKXPZ_NO_STD_STOLD'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_SPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'sprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_SNPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'snprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_VSPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'vsprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_VSNPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'vsnprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_SPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::sprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_SNPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::snprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_VSPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::vsprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_VSNPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::vsnprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_ROUND', not compilers['cpp'].has_header_symbol('cmath', 'std::round'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_LROUND', not compilers['cpp'].has_header_symbol('cmath', 'std::lround'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_COPYSIGN', not compilers['cpp'].has_header_symbol('cmath', 'std::copysign'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_CBRT', not compilers['cpp'].has_header_symbol('cmath', 'std::cbrt'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_LOG2', not compilers['cpp'].has_header_symbol('cmath', 'std::log2'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_TO_STRING', not compilers['cpp'].has_header_symbol('string', 'std::to_string'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOI', not compilers['cpp'].has_header_symbol('string', 'std::stoi'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOL', not compilers['cpp'].has_header_symbol('string', 'std::stol'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOLL', not compilers['cpp'].has_header_symbol('string', 'std::stoll'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOUL', not compilers['cpp'].has_header_symbol('string', 'std::stoul'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOULL', not compilers['cpp'].has_header_symbol('string', 'std::stoull'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOF', not compilers['cpp'].has_header_symbol('string', 'std::stof'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOD', not compilers['cpp'].has_header_symbol('string', 'std::stod'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOLD', not compilers['cpp'].has_header_symbol('string', 'std::stold'))
 
 if not compilers['cpp'].has_header_symbol('mutex', 'std::mutex')
     have_std_mutex = false
-    global_args += '-DMKXPZ_NO_STD_MUTEX'
-
-    if not compilers['cpp'].has_header_symbol('condition_variable', 'std::condition_variable_any')
-        global_args += '-DMKXPZ_NO_STD_CONDITION_VARIABLE_ANY'
-    endif
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_MUTEX', true)
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_CONDITION_VARIABLE_ANY', not compilers['cpp'].has_header_symbol('condition_variable', 'std::condition_variable_any'))
 endif
 
-if not compilers['cpp'].has_header_symbol('mutex', 'std::recursive_mutex')
-    global_args += '-DMKXPZ_NO_STD_RECURSIVE_MUTEX'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_STD_RECURSIVE_MUTEX', not compilers['cpp'].has_header_symbol('mutex', 'std::recursive_mutex'))
 
-if not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_STD_ATOMIC_UINT64_T', not compilers['cpp'].links('''
     #include <atomic>
     int main(void) {
         std::atomic<uint64_t> atom(1);
         atom.store(2, std::memory_order_seq_cst);
         return atom.load(std::memory_order_seq_cst) != 2 || atom.fetch_add(3, std::memory_order_seq_cst) != 2 || atom.load(std::memory_order_seq_cst) != 5;
     }
-''', args: link_test_args, name: 'check for broken std::atomic<uint64_t>')
-    global_args += '-DMKXPZ_NO_STD_ATOMIC_UINT64_T'
-endif
+''', args: link_test_args, name: 'check for broken std::atomic<uint64_t>'))
 
 if not compilers['cpp'].has_header_symbol('thread', 'std::thread')
     have_std_thread = false
-    global_args += '-DMKXPZ_NO_STD_THREAD'
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_THREAD', true)
 endif
 
-if not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::yield')
-    global_args += '-DMKXPZ_NO_STD_THIS_THREAD_YIELD'
-endif
-
-if not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::sleep_for')
-    global_args += '-DMKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR'
-endif
-
-if not compilers['cpp'].has_header_symbol('unistd.h', 'usleep')
-    global_args += '-DMKXPZ_NO_USLEEP'
-endif
-
-if not compilers['cpp'].has_header_symbol('time.h', 'nanosleep')
-    global_args += '-DMKXPZ_NO_NANOSLEEP'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_STD_THIS_THREAD_YIELD', not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::yield'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR', not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::sleep_for'))
+mkxp_polyfill_config.set('MKXPZ_NO_USLEEP', not compilers['cpp'].has_header_symbol('unistd.h', 'usleep'))
+mkxp_polyfill_config.set('MKXPZ_NO_NANOSLEEP', not compilers['cpp'].has_header_symbol('time.h', 'nanosleep'))
 
 if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links('''
     #include <pthread.h>
@@ -346,14 +155,14 @@ if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links(''
     }
 ''', args: link_test_args, name: 'pthread.h mutex sanity check')
     if is_devkitarm
-        global_args += '-DMKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX'
+        mkxp_polyfill_config.set('MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX', true)
     else
         have_pthread_mutex = false
-        global_args += '-DMKXPZ_NO_PTHREAD_H_MUTEX'
+        mkxp_polyfill_config.set('MKXPZ_NO_PTHREAD_H_MUTEX', true)
     endif
 endif
 
-if host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_SEMAPHORE_H', host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or not compilers['cpp'].links('''
     #include <semaphore.h>
     int main(void) {
         sem_t sem;
@@ -363,11 +172,9 @@ if host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or 
         sem_destroy(&sem);
         return 0;
     }
-''', args: link_test_args, name: 'semaphore.h sanity check')
-    global_args += '-DMKXPZ_NO_SEMAPHORE_H'
-endif
+''', args: link_test_args, name: 'semaphore.h sanity check'))
 
-if not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_DISPATCH_DISPATCH_H', not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'].links('''
     #include <dispatch/dispatch.h>
     int main(void) {
         dispatch_semaphore_t sem;
@@ -377,9 +184,7 @@ if not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'
         dispatch_release(sem);
         return 0;
     }
-''', args: link_test_args, name: 'dispatch/dispatch.h sanity check')
-    global_args += '-DMKXPZ_NO_DISPATCH_DISPATCH_H'
-endif
+''', args: link_test_args, name: 'dispatch/dispatch.h sanity check'))
 
 if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links('''
     #include <pthread.h>
@@ -395,10 +200,10 @@ if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links(''
     }
 ''', args: link_test_args, name: 'pthread.h thread sanity check')
     if is_devkitarm
-        global_args += '-DMKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD'
+        mkxp_polyfill_config.set('MKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD', true)
     else
         have_pthread_thread = false
-        global_args += '-DMKXPZ_NO_PTHREAD_H_THREAD'
+        mkxp_polyfill_config.set('MKXPZ_NO_PTHREAD_H_THREAD', true)
     endif
 endif
 
@@ -410,7 +215,7 @@ if compilers['cpp'].has_header_symbol('stdlib.h', 'posix_memalign') and compiler
         return posix_memalign(&mem, 16, 4);
     }
 ''', args: link_test_args, name: 'posix_memalign sanity check')
-    global_args += '-DMKXPZ_HAVE_POSIX_MEMALIGN'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_POSIX_MEMALIGN', true)
 elif compilers['cpp'].has_header_symbol('malloc.h', '_aligned_malloc') and compilers['cpp'].links('''
     #include <malloc.h>
     int main(void) {
@@ -419,14 +224,14 @@ elif compilers['cpp'].has_header_symbol('malloc.h', '_aligned_malloc') and compi
         return mem == NULL;
     }
 ''', args: link_test_args, name: '_aligned_malloc sanity check')
-    global_args += '-DMKXPZ_HAVE_ALIGNED_MALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_MALLOC', true)
 elif compilers['cpp'].has_header_symbol('stdlib.h', 'aligned_alloc') and compilers['cpp'].links('''
     #include <stdlib.h>
     int main(void) {
         return aligned_alloc(16, 4) == NULL;
     }
 ''', args: link_test_args, name: 'aligned_alloc sanity check')
-    global_args += '-DMKXPZ_HAVE_ALIGNED_ALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_ALLOC', true)
 elif compilers['cpp'].has_header_symbol('cstdlib', 'std::aligned_alloc') and compilers['cpp'].links('''
     #include <cstdlib>
     int main(void) {
@@ -434,7 +239,7 @@ elif compilers['cpp'].has_header_symbol('cstdlib', 'std::aligned_alloc') and com
     }
 ''', args: link_test_args + ['-std=c++17'], name: 'std::aligned_alloc sanity check')
     mkxp_polyfill_needs_cpp17 = true
-    global_args += '-DMKXPZ_HAVE_STD_ALIGNED_ALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_STD_ALIGNED_ALLOC', true)
 elif compilers['cpp'].links('''
     #include <new>
     int main(void) {
@@ -442,45 +247,37 @@ elif compilers['cpp'].links('''
     }
 ''', args: link_test_args + ['-std=c++17'], name: 'aligned operator new sanity check')
     mkxp_polyfill_needs_cpp17 = true
-    global_args += '-DMKXPZ_HAVE_ALIGNED_OPERATOR_NEW'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_OPERATOR_NEW', true)
 else
     error('No aligned memory allocation function found.')
 endif
 
-if not compilers['cpp'].has_header_symbol('unistd.h', 'fsync') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_FSYNC', not compilers['cpp'].has_header_symbol('unistd.h', 'fsync') or not compilers['cpp'].links('''
     #include <unistd.h>
     int main(void) {
         return fsync(1);
     }
-''', args: link_test_args, name: 'fsync sanity check')
-    global_args += '-DMKXPZ_NO_FSYNC'
-endif
+''', args: link_test_args, name: 'fsync sanity check'))
 
-if is_orbisdev or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_ISASCII', is_orbisdev or not compilers['cpp'].links('''
     #include <ctype.h>
     #undef isascii
     int isascii(int);
     int main(void) {
         return !isascii('a');
     }
-''', args: link_test_args, name: 'isascii sanity check')
-    global_args += '-DMKXPZ_NO_ISASCII'
-endif
+''', args: link_test_args, name: 'isascii sanity check'))
 
-if is_orbisdev or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_MEMCCPY', is_orbisdev or not compilers['cpp'].links('''
     #include <string.h>
     void *memccpy(void *, const void *, int, size_t);
     char buffer[4];
     int main(void) {
         return !memccpy(buffer, "abc", 'b', 4);
     }
-''', args: link_test_args, name: 'memccpy sanity check')
-    global_args += '-DMKXPZ_NO_MEMCCPY'
-endif
+''', args: link_test_args, name: 'memccpy sanity check'))
 
 if host_system == 'darwin'
-    disable_availability = false
-
     if not compilers['cpp'].compiles('''
         #include <optional>
         int main(void) {
@@ -488,8 +285,8 @@ if host_system == 'darwin'
             return optional.value();
         }
     ''', args: ['-std=c++17'], name: 'check for broken std::bad_optional_access')
-        disable_availability = true
-        global_args += '-DMKXPZ_NO_STD_BAD_OPTIONAL_ACCESS'
+        mkxp_polyfill_needs_cpp17 = true
+        mkxp_polyfill_config.set('MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS', true)
     endif
 
     if not compilers['cpp'].compiles('''
@@ -499,60 +296,49 @@ if host_system == 'darwin'
             return std::get<int>(variant);
         }
     ''', args: ['-std=c++17'], name: 'check for broken std::bad_variant_access')
-        disable_availability = true
-        global_args += '-DMKXPZ_NO_STD_BAD_VARIANT_ACCESS'
-    endif
-
-    if disable_availability
         mkxp_polyfill_needs_cpp17 = true
-        global_args += '-D_LIBCPP_DISABLE_AVAILABILITY'
+        mkxp_polyfill_config.set('MKXPZ_NO_STD_BAD_VARIANT_ACCESS', true)
     endif
 
     if not compilers['cpp'].links('''
         #include <new>
         int main(void) {
-            return operator new[](4, std::align_val_t(16), std::nothrow_t()) == nullptr;
+            return operator new(4, std::align_val_t(16), std::nothrow_t()) == nullptr;
         }
     ''', args: link_test_args + ['-std=c++17'], name: 'aligned operator new sanity check')
         mkxp_polyfill_needs_cpp17 = true
-        global_args += '-DMKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW'
+        mkxp_polyfill_config.set('MKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW', true)
         global_args += '-faligned-allocation'
     endif
 endif
 
-if is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_gettime') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_CLOCK_GETTIME', is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_gettime') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
         return ts.tv_sec == 0 && ts.tv_nsec == 0;
     }
-''', args: link_test_args, name: 'clock_gettime sanity check')
-    global_args += '-DMKXPZ_NO_CLOCK_GETTIME'
-endif
+''', args: link_test_args, name: 'clock_gettime sanity check'))
 
-if is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_getres') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_CLOCK_GETRES', is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_getres') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         struct timespec ts;
         clock_getres(CLOCK_REALTIME, &ts);
         return ts.tv_sec == 0 && ts.tv_nsec == 0;
     }
-''', args: link_test_args, name: 'clock_getres sanity check')
-    global_args += '-DMKXPZ_NO_CLOCK_GETRES'
-endif
+''', args: link_test_args, name: 'clock_getres sanity check'))
 
-if not compilers['cpp'].has_header_symbol('chrono', 'std::chrono::system_clock::now') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW', not compilers['cpp'].has_header_symbol('chrono', 'std::chrono::system_clock::now') or not compilers['cpp'].links('''
     #include <chrono>
     int main(void) {
         std::chrono::time_point<std::chrono::system_clock> now(std::chrono::system_clock::now());
         return std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count() == 0 && std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count() == 0;
     }
-''', args: link_test_args, name: 'std::chrono::system_clock::now sanity check')
-    global_args += '-DMKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW'
-endif
+''', args: link_test_args, name: 'std::chrono::system_clock::now sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_R', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -562,11 +348,9 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_r sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_R'
-endif
+''', args: link_test_args, name: 'gmtime_r sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -576,11 +360,9 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_s (standard version) sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_S'
-endif
+''', args: link_test_args, name: 'gmtime_s (standard version) sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S_WOE32', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -591,9 +373,7 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_S_WOE32'
-endif
+''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check'))
 
 # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
 #
@@ -632,13 +412,121 @@ if not have_any_mutex or not have_std_thread and not have_pthread_thread
     have_any_thread = false
 endif
 
-if not have_any_mutex
-    global_args += '-DMKXPZ_NO_MUTEX'
-    global_args += '-DMKXPZ_NO_THREADED_AUDIO'
+mkxp_polyfill_h = configure_file(
+    input: 'src/mkxp-polyfill.h.in',
+    output: 'mkxp-polyfill.h',
+    configuration: mkxp_polyfill_config,
+)
+add_global_arguments('-include', mkxp_polyfill_h.full_path(), language: 'c')
+extra_base_cflags += ['-include', mkxp_polyfill_h.full_path()]
+add_global_arguments('-include', mkxp_polyfill_h.full_path(), language: 'cpp')
+extra_base_cppflags += ['-include', mkxp_polyfill_h.full_path()]
+
+global_sources = []
+global_dependencies = []
+global_include_dirs = []
+global_args = []
+global_cpp_args = []
+global_objc_args = ['-fobjc-arc', '-fobjc-weak']
+global_objcpp_args = []
+global_link_args = []
+c_std = 'gnu11,c11'
+cpp_std = 'gnu++14,c++14'
+
+common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std, 'extra_base_cflags': extra_base_cflags, 'extra_base_cppflags': extra_base_cppflags})
+cmake = import('cmake')
+python = common.get_variable('python')
+embedtool = common.get_variable('embedtool')
+quotetool = common.get_variable('quotetool')
+sonametool = common.get_variable('sonametool')
+
+sizeof = {'void*': compilers['cpp'].sizeof('void*'),
+          'long': compilers['cpp'].sizeof('long')
+         }
+if sizeof['void*'] <= 0
+    error('Failed to detect size of void*')
+endif
+if sizeof['long'] <= 0
+    error('Failed to detect size of long')
+endif
+win64 = (sizeof['void*'] != sizeof['long'])
+
+if is_libretro
+    libretro_stage1_path = get_option('libretro_stage1_path')
+
+    if not get_option('libretro_save_states')
+        global_args += '-DMKXPZ_RETRO_NO_SAVE_STATES'
+    endif
+
+    wasi_target = import('fs').read(libretro_stage1_path / 'ruby/mkxp-sandbox-ruby-target.txt').strip()
+    if wasi_target.endswith('-wasip1') or wasi_target.endswith('-wasip1-threads') or wasi_target.endswith('-wasi') or wasi_target.endswith('-wasi-threads')
+        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
+        global_args += '-DMKXPZ_WASI_VERSION_MINOR=1'
+    elif wasi_target.endswith('-wasip2')
+        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
+        global_args += '-DMKXPZ_WASI_VERSION_MINOR=2'
+    else
+        error('Unsupported WASI target "' + wasi_target + '".')
+    endif
+    message('WASI target: "' + wasi_target + '"')
+
+    global_cpp_args += '-fno-rtti'
+else
+    global_args += '-DHAVE_NANOSLEEP'
 endif
 
-if not have_any_thread
-    global_args += '-DMKXPZ_NO_THREAD'
+if sizeof['void*'] <= 4
+    global_args += '-DMKXPZ_32_BIT_POINTER'
+endif
+
+if is_vitasdk
+    global_args += '-mfpu=neon'
+endif
+
+if is_vitasdk
+    global_args += '-mword-relocations'
+endif
+
+if is_devkitarm
+    global_args += '-march=armv6k'
+    global_args += '-mtune=mpcore'
+    global_args += '-mfloat-abi=hard'
+    global_args += '-marm'
+    global_args += '-mfpu=vfp'
+    global_args += '-mtp=soft'
+endif
+
+if is_devkita64
+    global_args += '-march=armv8-a'
+    global_args += '-mtune=cortex-a57'
+    global_args += '-mtp=soft'
+    global_args += '-ftls-model=local-exec'
+endif
+
+global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
+
+global_args += '-DHAVE_NANOSLEEP'
+
+if get_option('gfx_backend') == 'gl'
+    use_gles_by_default = false
+elif get_option('gfx_backend') == 'gles'
+    use_gles_by_default = true
+elif host_system == 'android'
+    use_gles_by_default = true
+elif host_system == 'darwin'
+    # If the host machine is macOS (as opposed to iOS, tvOS, etc.), use OpenGL by default, otherwise use OpenGL ES by default
+    use_gles_by_default = meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) == 0
+elif is_unix
+    use_gles_by_default = host_machine.cpu_family() in ['arm', 'aarch64']
+else
+    use_gles_by_default = false
+endif
+if use_gles_by_default
+    global_args += '-DMKXPZ_USE_GLES_BY_DEFAULT'
+endif
+
+if host_system in ['windows', 'cygwin'] and host_machine.cpu_family() == 'x86'
+    global_args += '-masm=intel'
 endif
 
 # ====================
