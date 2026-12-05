@@ -58,7 +58,17 @@ have_pthread_mutex = true
 have_std_thread = true
 have_pthread_thread = true
 
+global_sources = []
+global_dependencies = []
+global_include_dirs = []
+global_args = []
+global_cpp_args = []
+global_objc_args = ['-fobjc-arc', '-fobjc-weak']
+global_objcpp_args = []
+global_link_args = []
 link_test_args = []
+c_std = 'gnu11,c11'
+cpp_std = 'gnu++14,c++14'
 
 # The PlayStation 4 toolchain won't link most programs without either `-r` or `-Wl,--gc-sections`
 if is_orbisdev
@@ -420,17 +430,7 @@ mkxp_polyfill_h = configure_file(
 mkxp_polyfill_includes = ['-include', mkxp_polyfill_h.full_path()]
 mkxp_polyfill = declare_dependency(compile_args: mkxp_polyfill_includes)
 meson.override_dependency('mkxp-polyfill', mkxp_polyfill, static: true)
-
-global_sources = []
-global_dependencies = [mkxp_polyfill]
-global_include_dirs = []
-global_args = []
-global_cpp_args = []
-global_objc_args = ['-fobjc-arc', '-fobjc-weak']
-global_objcpp_args = []
-global_link_args = []
-c_std = 'gnu11,c11'
-cpp_std = 'gnu++14,c++14'
+global_dependencies += mkxp_polyfill
 
 common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std, 'extra_base_cflags': extra_base_cflags, 'extra_base_cppflags': extra_base_cppflags})
 cmake = import('cmake')
