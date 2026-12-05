@@ -417,13 +417,12 @@ mkxp_polyfill_h = configure_file(
     output: 'mkxp-polyfill.h',
     configuration: mkxp_polyfill_config,
 )
-add_global_arguments('-include', mkxp_polyfill_h.full_path(), language: 'c')
-extra_base_cflags += ['-include', mkxp_polyfill_h.full_path()]
-add_global_arguments('-include', mkxp_polyfill_h.full_path(), language: 'cpp')
-extra_base_cppflags += ['-include', mkxp_polyfill_h.full_path()]
+mkxp_polyfill_includes = ['-include', mkxp_polyfill_h.full_path()]
+mkxp_polyfill = declare_dependency(compile_args: mkxp_polyfill_includes)
+meson.override_dependency('mkxp-polyfill', mkxp_polyfill, static: true)
 
 global_sources = []
-global_dependencies = []
+global_dependencies = [mkxp_polyfill]
 global_include_dirs = []
 global_args = []
 global_cpp_args = []

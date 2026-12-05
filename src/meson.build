@@ -194,7 +194,10 @@ physfs = dependency('physfs', allow_fallback: false, required: get_option('physf
 if not physfs.found()
     physfs_options = cmake.subproject_options()
     physfs_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_OBJC_FLAGS': run_command(quotetool, '-fno-objc-arc', '-fno-objc-weak', check: true).stdout().strip(),
+        'CMAKE_C_FLAGS': run_command(quotetool, mkxp_polyfill_includes, check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, mkxp_polyfill_includes, check: true).stdout().strip(),
+        'CMAKE_OBJC_FLAGS': run_command(quotetool, mkxp_polyfill_includes, '-fno-objc-arc', '-fno-objc-weak', check: true).stdout().strip(),
+        'CMAKE_OBJCXX_FLAGS': run_command(quotetool, mkxp_polyfill_includes, '-fno-objc-arc', '-fno-objc-weak', check: true).stdout().strip(),
         'PHYSFS_BUILD_STATIC': true,
         'PHYSFS_BUILD_SHARED': false,
         'PHYSFS_BUILD_TEST': false,

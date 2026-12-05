@@ -12,6 +12,7 @@ diff_files =
     openal-soft-bsd.patch,
     openal-soft-cpp-standard.patch,
     openal-soft-info.patch,
+    openal-soft-mkxp-polyfill.patch,
     openal-soft-partial-dependency.patch,
     openal-soft-simd.patch,
     end-of-diff-files.patch

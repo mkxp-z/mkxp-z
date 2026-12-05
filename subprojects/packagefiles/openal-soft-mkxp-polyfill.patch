@@ -1,0 +1,13 @@
+# This patch makes OpenAL Soft include the contents mkxp-polyfill.h of at the tops of all of its source files.
+
+--- a/meson.build
++++ b/meson.build
+@@ -490,7 +490,7 @@ common_inc = include_directories('.')
+ common_dep = declare_dependency(
+   link_with: common_lib,
+   include_directories: common_inc,
+-  dependencies: [atomic_dep, fmt_dep],
++  dependencies: [atomic_dep, fmt_dep, dependency('mkxp-polyfill')],
+ )
+ 
+ openal_inc = include_directories('common', 'include', 'include/AL')
