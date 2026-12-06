@@ -194,6 +194,9 @@
 /* Defined if the Windows version of the gmtime_s function is unavailable, otherwise undefined. */
 #mesondefine MKXPZ_NO_GMTIME_S_WOE32
 
+/* Defined if the C++ ABI is compatible with libstdc++'s C++11 ABI, otherwise undefined. */
+#mesondefine MKXPZ_USING_GLIBCXX_CXX11_ABI
+
 #if defined(MKXPZ_NO_STD_MUTEX) && defined(MKXPZ_NO_PTHREAD_H_MUTEX)
 #  define MKXPZ_NO_MUTEX
 #  define MKXPZ_NO_THREADED_AUDIO
@@ -236,6 +239,42 @@
 #  define MKXPZ_TRY try
 #  define MKXPZ_CATCH(...) catch (__VA_ARGS__)
 #endif
+
+#ifdef MKXPZ_USING_GLIBCXX_CXX11_ABI
+#  define MKXPZ_BEGIN_NAMESPACE_CXX11 inline namespace __cxx11 {
+#  define MKXPZ_END_NAMESPACE_CXX11 }
+#else
+#  define MKXPZ_BEGIN_NAMESPACE_CXX11
+#  define MKXPZ_END_NAMESPACE_CXX11
+#endif
+
+#define MKXPZ_STD_ALLOCATOR_FORWARD_DECLARATION namespace std { \
+    template <class T> class allocator; \
+}
+
+#ifdef _MSC_VER
+#  define MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION namespace std { \
+    template <class CharT> struct char_traits; \
+}
+#else
+#  define MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION namespace std { \
+    template <class CharT> class char_traits; \
+}
+#endif
+
+#define MKXPZ_STD_BASIC_STRING_FORWARD_DECLARATION namespace std { \
+    MKXPZ_BEGIN_NAMESPACE_CXX11 \
+        template <class CharT, class Traits, class Allocator> class basic_string; \
+    MKXPZ_END_NAMESPACE_CXX11 \
+}
+
+#define MKXPZ_STD_STRING_FORWARD_DECLARATION MKXPZ_STD_BASIC_STRING_FORWARD_DECLARATION MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION MKXPZ_STD_ALLOCATOR_FORWARD_DECLARATION namespace std { \
+    typedef basic_string<char, char_traits<char>, allocator<char>> string; \
+}
+
+#define MKXPZ_STD_MUTEX_FORWARD_DECLARATION namespace std { \
+    class mutex; \
+}
 
 #ifndef MKXPZ_NO_STD_MUTEX
 typedef struct {
@@ -387,8 +426,8 @@ namespace std {
 #  endif
 
 #  ifdef MKXPZ_NO_STD_CONDITION_VARIABLE_ANY
+MKXPZ_STD_MUTEX_FORWARD_DECLARATION
 namespace std {
-    class mutex;
     class condition_variable_any {
     public:
         mkxp_cond_t inner;
@@ -465,8 +504,8 @@ namespace std {
 #  endif
 
 #  ifdef MKXPZ_NO_STD_TO_STRING
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     string to_string(int x);
     string to_string(long x);
     string to_string(long long x);
@@ -478,57 +517,57 @@ namespace std {
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOI
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     int stoi(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     long stol(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOLL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     long long stoll(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOUL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     unsigned long stoul(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOULL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     unsigned long long stoull(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOF
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     float stof(const string &str, size_t *pos = nullptr);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOD
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     double stod(const string &str, size_t *pos = nullptr);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOLD
+MKXPZ_STD_STRING_FORWARD_DECLARATION
 namespace std {
-    class string;
     long double stold(const string &str, size_t *pos = nullptr);
 }
 #  endif

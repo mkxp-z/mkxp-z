@@ -386,6 +386,8 @@ mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S_WOE32', is_orbisdev or not compilers
     }
 ''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check'))
 
+mkxp_polyfill_config.set('MKXPZ_USING_GLIBCXX_CXX11_ABI', compilers['cpp'].compute_int('!!_GLIBCXX_USE_CXX11_ABI', args: ['-std=c++11'], prefix: '#include <ciso646>', low: 0, high: 1) == 1)
+
 # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
 #
 # ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
