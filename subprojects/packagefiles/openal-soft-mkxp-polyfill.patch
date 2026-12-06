@@ -2,12 +2,21 @@
 
 --- a/meson.build
 +++ b/meson.build
-@@ -490,7 +490,7 @@ common_inc = include_directories('.')
- common_dep = declare_dependency(
-   link_with: common_lib,
-   include_directories: common_inc,
--  dependencies: [atomic_dep, fmt_dep],
-+  dependencies: [atomic_dep, fmt_dep, dependency('mkxp-polyfill')],
+@@ -482,7 +482,7 @@ common_lib = static_library(
+   common_sources,
+   override_options: cpp_std,
+   pic: true,
+-  dependencies: fmt_dep,
++  dependencies: [dependency('mkxp-polyfill'), fmt_dep],
  )
  
- openal_inc = include_directories('common', 'include', 'include/AL')
+ common_inc = include_directories('.')
+@@ -503,7 +503,7 @@ openal_lib = library(
+   hrtf_h,
+   cpp_args: openal_args,
+   override_options: cpp_std,
+-  dependencies: [
++  dependencies: [dependency('mkxp-polyfill'),
+     common_dep,
+     dl_dep,
+     thread_dep,
