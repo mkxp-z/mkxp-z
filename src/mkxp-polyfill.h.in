@@ -466,6 +466,7 @@ namespace std {
 
 #  ifdef MKXPZ_NO_STD_TO_STRING
 namespace std {
+    class string;
     string to_string(int x);
     string to_string(long x);
     string to_string(long long x);
@@ -478,48 +479,56 @@ namespace std {
 
 #  ifdef MKXPZ_NO_STD_STOI
 namespace std {
+    class string;
     int stoi(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOL
 namespace std {
+    class string;
     long stol(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOLL
 namespace std {
+    class string;
     long long stoll(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOUL
 namespace std {
+    class string;
     unsigned long stoul(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOULL
 namespace std {
+    class string;
     unsigned long long stoull(const string &str, size_t *pos = nullptr, int base = 10);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOF
 namespace std {
+    class string;
     float stof(const string &str, size_t *pos = nullptr);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOD
 namespace std {
+    class string;
     double stod(const string &str, size_t *pos = nullptr);
 }
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOLD
 namespace std {
+    class string;
     long double stold(const string &str, size_t *pos = nullptr);
 }
 #  endif
