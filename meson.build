@@ -76,6 +76,7 @@ if is_orbisdev
 endif
 
 mkxp_polyfill_config = configuration_data()
+mkxp_polyfill_includes = []
 
 mkxp_polyfill_config.set('MKXPZ_RETRO', is_libretro)
 
@@ -318,7 +319,7 @@ if host_system == 'darwin'
     ''', args: link_test_args + ['-std=c++17'], name: 'aligned operator new sanity check')
         mkxp_polyfill_needs_cpp17 = true
         mkxp_polyfill_config.set('MKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW', true)
-        global_args += '-faligned-allocation'
+        mkxp_polyfill_includes += '-faligned-allocation'
     endif
 endif
 
@@ -427,7 +428,7 @@ mkxp_polyfill_h = configure_file(
     output: 'mkxp-polyfill.h',
     configuration: mkxp_polyfill_config,
 )
-mkxp_polyfill_includes = ['-include', mkxp_polyfill_h.full_path()]
+mkxp_polyfill_includes += ['-include', mkxp_polyfill_h.full_path()]
 mkxp_polyfill = declare_dependency(compile_args: mkxp_polyfill_includes)
 meson.override_dependency('mkxp-polyfill', mkxp_polyfill, static: true)
 global_dependencies += mkxp_polyfill
