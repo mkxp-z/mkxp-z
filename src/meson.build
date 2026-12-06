@@ -1,5 +1,5 @@
 foreach dep_name : [
-    host_system != 'linux' ? 'alsa' : '',
+    is_libretro or host_system != 'linux' ? 'alsa' : '',
     'audioio',
     'avahi-client',
     'epoll-shim',
@@ -18,6 +18,7 @@ foreach dep_name : [
     'libffado',
     not is_libretro ? 'libmpg123' : '',
     'libpcre2-8',
+    is_libretro or not is_unix ? 'libpipewire-0.3' : '',
     is_libretro or not is_unix ? 'libpulse' : '',
     'libpulse-simple',
     'libselinux',

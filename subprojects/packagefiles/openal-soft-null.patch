@@ -1,0 +1,24 @@
+# Disables OpenAL Soft's null backend since it fails to compile for PlayStation 3. Don't worry, we don't need the null backend.
+
+--- a/alc/alc.cpp
++++ b/alc/alc.cpp
+@@ -269,7 +269,7 @@ std::array BackendList{
+     BackendInfo{"otherio", OtherIOBackendFactory::getFactory},
+ #endif
+ 
+-    BackendInfo{"null", NullBackendFactory::getFactory},
++
+ #if HAVE_WAVE
+     BackendInfo{"wave", WaveBackendFactory::getFactory},
+ #endif
+--- a/meson.build
++++ b/meson.build
+@@ -236,7 +236,7 @@ alc_sources = files(
+ alc_sources += files(
+   'alc/backends/base.cpp',
+   'alc/backends/loopback.cpp',
+-  'alc/backends/null.cpp',
++
+   'alc/backends/wave.cpp',
+   # Default backends, always available
+ )
