@@ -612,7 +612,13 @@
    'core/filters/splitter.cpp',
    'core/fpu_ctrl.cpp',
 -  'core/helpers.cpp',
-+
++  'mkxp-core-helpers-stub.cpp',
    'core/hrtf.cpp',
    'core/logging.cpp',
    'core/mastering.cpp',
+--- /dev/null
++++ b/mkxp-core-helpers-stub.cpp
+@@ -0,0 +1,3 @@
++#ifndef MKXPZ_RETRO // Only compile core/helpers.cpp if this is a non-libretro build of mkxp-z, since this file has issues compiling for PlayStation 3
++#  include "core/helpers.cpp"
++#endif // MKXPZ_RETRO
