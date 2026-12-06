@@ -792,7 +792,7 @@ void Lanczos3Shader::setTexSize(const Vec2i &value)
 /* DS Overworld addon */
 ModelShader::ModelShader()
     : ready(false),
-      u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1),
+      u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
       u_matColor(-1), u_useTexture(-1), u_uvXf(-1)
 {}
 
@@ -810,6 +810,7 @@ void ModelShader::ensureInit()
 	GET_U(tgt);
 	GET_U(modelA);
 	GET_U(yaw);
+	GET_U(camYaw);
 	GET_U(matColor);
 	GET_U(useTexture);
 	GET_U(uvXf);
@@ -818,10 +819,12 @@ void ModelShader::ensureInit()
 }
 
 void ModelShader::setCamera(float sinP, float cosP, float focal, float camH,
-                            float g0, float cx, float cy)
+                            float g0, float cx, float cy,
+                            float sinYaw, float cosYaw)
 {
 	gl.Uniform4f(u_camA, sinP, cosP, focal, camH);
 	gl.Uniform4f(u_camB, g0, cx, cy, 0.f);
+	gl.Uniform2f(u_camYaw, sinYaw, cosYaw);
 }
 
 void ModelShader::setTarget(int ox, int oy, int w, int h)

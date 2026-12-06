@@ -365,11 +365,14 @@ static Model::RenderParams parseRenderParams(VALUE params) {
   if (RARRAY_LEN(params) < 12)
     rb_raise(rb_eArgError,
              "render parameters need 12 numbers: pitch, focal, zoom, "
-             "center_x, center_y, target_x, target_y, x, y, z, scale, yaw");
+             "center_x, center_y, target_x, target_y, x, y, z, scale, yaw "
+             "(optional 13th: camera yaw in degrees, applied by the shader)");
 
-  double v[12];
+  double v[13];
   for (int i = 0; i < 12; ++i)
     v[i] = NUM2DBL(rb_ary_entry(params, i));
+  /* Optional 13th number: camera yaw. Absent = 0 = old behaviour. */
+  v[12] = RARRAY_LEN(params) > 12 ? NUM2DBL(rb_ary_entry(params, 12)) : 0.0;
 
   Model::RenderParams rp;
   rp.pitchDeg = (float) v[0];
@@ -384,6 +387,7 @@ static Model::RenderParams parseRenderParams(VALUE params) {
   rp.posZ     = (float) v[9];
   rp.scale    = (float) v[10];
   rp.yawDeg   = (float) v[11];
+  rp.camYawDeg = (float) v[12];
 
   return rp;
 }
@@ -430,9 +434,34 @@ RB_METHOD(modelDraw) {
   Model *m = getPrivateData<Model>(self);
   Model::RenderParams rp = parseRenderParams(params);
 
-  GFX_GUARD_EXC(m->draw(rp););
+  /* If drawing fails (disposed model, bad texture, ...) the open scene is
+   * dropped on the spot: the GL state never stays pushed, and the Ruby
+   * `ensure Model.end_scene` that follows is a harmless no-op. */
+  GFX_GUARD_EXC(
+    try {
+      m->draw(rp);
+    } catch (...) {
+      Model::abortScene();
+      throw;
+    }
+  );
 
   return self;
+}
+
+/* Model.abort_scene: drops an open scene without writing the bitmap */
+RB_METHOD(modelAbortScene) {
+  RB_UNUSED_PARAM;
+
+  Model::abortScene();
+
+  return Qnil;
+}
+
+/* Model.scene_aborts: how many scenes had to be aborted (leaks) so far */
+RB_METHOD(modelSceneAborts) {
+  RB_UNUSED_PARAM;
+  return INT2NUM(Model::sceneAbortCount());
 }
 
 RB_METHOD(modelSceneActive) {
@@ -466,6 +495,8 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "begin_scene", RUBY_METHOD_FUNC(modelBeginScene), -1);
   rb_define_singleton_method(klass, "end_scene", RUBY_METHOD_FUNC(modelEndScene), -1);
   rb_define_singleton_method(klass, "scene_active?", RUBY_METHOD_FUNC(modelSceneActive), -1);
+  rb_define_singleton_method(klass, "abort_scene", RUBY_METHOD_FUNC(modelAbortScene), -1);
+  rb_define_singleton_method(klass, "scene_aborts", RUBY_METHOD_FUNC(modelSceneAborts), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);
   _rb_define_method(klass, "set_pose", modelSetPose);

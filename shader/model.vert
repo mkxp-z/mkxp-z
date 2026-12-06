@@ -13,6 +13,7 @@ uniform vec4 camB;    // g0, screen center x, screen center y, unused
 uniform vec4 tgt;     // target origin on screen (ox, oy), target size (w, h)
 uniform vec4 modelA;  // model origin in world: x, y (up), z (south); scale
 uniform vec2 yaw;     // sin, cos of the model rotation around the up axis
+uniform vec2 camYaw;  // sin, cos of the CAMERA rotation around the focus point (0, 1 = none)
 uniform vec4 uvXf;    // per-material UV transform: offset u, offset v, scale u, scale v
 
 attribute vec3 position;
@@ -32,6 +33,15 @@ void main()
 	w.y =  p.y;
 	w.z = -p.x * yaw.x + p.z * yaw.y;
 	w += modelA.xyz;
+
+	// Camera yaw: rotate the world offset (relative to the focus point) into
+	// camera space. Same matrix as the model yaw above and as the Ruby
+	// DSOverworld::Camera#rotate, so a caller can either pre-rotate the
+	// position in Ruby (camYaw = 0, 1) or hand the raw offset to the shader.
+	float rx =  w.x * camYaw.y + w.z * camYaw.x;
+	float rz = -w.x * camYaw.x + w.z * camYaw.y;
+	w.x = rx;
+	w.z = rz;
 
 	float sinP = camA.x;
 	float cosP = camA.y;

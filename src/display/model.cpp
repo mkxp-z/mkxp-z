@@ -904,17 +904,50 @@ struct SceneState
 	bool active;
 	Bitmap *target;
 	int w, h;
+	int aborts;
 
-	SceneState() : active(false), target(0), w(0), h(0) {}
+	SceneState() : active(false), target(0), w(0), h(0), aborts(0) {}
 };
 
 static SceneState scene;
 
+/* Undoes what beginScene() pushed. Shared by endScene() and abortScene() so
+ * the two can never drift apart. */
+static void popSceneGLState()
+{
+	gl.Disable(GL_DEPTH_TEST);
+
+	glState.clearColor.pop();
+	glState.blend.pop();
+	glState.viewport.pop();
+	glState.scissorTest.pop();
+}
+
+void Model::abortScene()
+{
+	if (!scene.active)
+		return;
+
+	popSceneGLState();
+
+	scene.active = false;
+	scene.target = 0;
+	++scene.aborts;
+}
+
+int Model::sceneAbortCount()
+{
+	return scene.aborts;
+}
+
 void Model::beginScene(Bitmap &target)
 {
+	/* A previous scene that was never closed (an exception escaped between
+	 * begin_scene and end_scene) must not poison every following frame:
+	 * drop it, restore the GL state and carry on. The count is exposed to
+	 * Ruby (Model.scene_aborts) so the leak is still visible, not silent. */
 	if (scene.active)
-		throw Exception(Exception::MKXPError,
-		                "Model: begin_scene called twice (missing end_scene)");
+		abortScene();
 
 	if (target.isDisposed())
 		throw Exception(Exception::RGSSError, "disposed bitmap");
@@ -955,12 +988,7 @@ void Model::endScene()
 
 	ScratchTarget &s = ScratchTarget::get(scene.w, scene.h);
 
-	gl.Disable(GL_DEPTH_TEST);
-
-	glState.clearColor.pop();
-	glState.blend.pop();
-	glState.viewport.pop();
-	glState.scissorTest.pop();
+	popSceneGLState();
 
 	Bitmap *target = scene.target;
 	const int W = scene.w;
@@ -997,7 +1025,10 @@ void Model::draw(const RenderParams &r)
 	ModelShader &shader = shState->shaders().model;
 
 	shader.bind();
-	shader.setCamera(sinP, cosP, r.focal, camH, g0, r.centerX, r.centerY);
+	const float camYaw = r.camYawDeg * kPi / 180.f;
+
+	shader.setCamera(sinP, cosP, r.focal, camH, g0, r.centerX, r.centerY,
+	                 sinf(camYaw), cosf(camYaw));
 	shader.setTarget(r.targetX, r.targetY, scene.w, scene.h);
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
 

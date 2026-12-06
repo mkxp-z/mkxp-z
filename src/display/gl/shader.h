@@ -357,8 +357,10 @@ public:
 
 	void ensureInit();
 
+	/* sinYaw/cosYaw = camera yaw about the focus point (0, 1 = none) */
 	void setCamera(float sinP, float cosP, float focal, float camH,
-	               float g0, float cx, float cy);
+	               float g0, float cx, float cy,
+	               float sinYaw = 0.f, float cosYaw = 1.f);
 	void setTarget(int ox, int oy, int w, int h);
 	void setPlacement(float x, float y, float z, float scale,
 	                  float sinYaw, float cosYaw);
@@ -367,7 +369,7 @@ public:
 
 private:
 	bool ready;
-	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_matColor, u_useTexture, u_uvXf;
+	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_camYaw, u_matColor, u_useTexture, u_uvXf;
 };
 
 /* Global object containing all available shaders */

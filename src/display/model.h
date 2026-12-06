@@ -49,6 +49,11 @@ public:
 		float scale;
 		/* Rotation around the up axis, in degrees */
 		float yawDeg;
+		/* Camera yaw in degrees, applied in the vertex shader AFTER the model
+		 * placement: the (posX, posZ) world offset is rotated around the focus
+		 * point exactly like the Ruby Camera#rotate does. 0 = the caller already
+		 * rotated the position itself (the old behaviour). */
+		float camYawDeg;
 	};
 
 	/* Accepts Wavefront OBJ text, or a glTF 2.0 file (.glb bytes, or .gltf
@@ -99,7 +104,14 @@ public:
 	 * bitmap. Models drawn in one scene occlude each other correctly. */
 	static void beginScene(Bitmap &target);
 	static void endScene();
+	/* Drops the open scene WITHOUT touching the target bitmap and restores the
+	 * GL state. Safe to call at any time (no-op without an open scene). Used
+	 * when an exception escapes between beginScene() and endScene(). */
+	static void abortScene();
 	static bool sceneActive();
+	/* How many times a scene was left open and had to be aborted (a leak in
+	 * the Ruby caller). Exposed to Ruby for diagnostics. */
+	static int sceneAbortCount();
 	void draw(const RenderParams &params);
 
 private:
