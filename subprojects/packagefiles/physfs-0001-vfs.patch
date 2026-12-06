@@ -63,7 +63,7 @@
  #include "physfs_internal.h"
 -
 -
-+#include "../../subprojects/libretro-common/include/libretro.h"
++#include <libretro.h>
 +extern struct retro_vfs_interface_info mkxp_vfs;
  static PHYSFS_ErrorCode errcodeFromErrnoError(const int err)
  {
