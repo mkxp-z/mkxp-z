@@ -109,9 +109,7 @@ if not gl.found()
 endif
 global_dependencies += gl
 
-if is_libretro
-    global_dependencies += subproject('libretro-common').get_variable('libretro_common')
-endif
+global_dependencies += subproject('libretro-common').get_variable('libretro_common')
 
 libiconv = dependency('iconv', allow_fallback: false, required: get_option('iconv_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
 if not libiconv.found()
