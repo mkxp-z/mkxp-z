@@ -514,6 +514,7 @@ namespace std {
     string to_string(unsigned long long x);
     string to_string(float x);
     string to_string(double x);
+}
 #  endif
 
 #  ifdef MKXPZ_NO_STD_STOI
