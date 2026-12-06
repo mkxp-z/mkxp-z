@@ -5,7 +5,7 @@ name: Build Windows (Model addon)
 on:
   workflow_dispatch:
   push:
-    branches: ['autobuild', 'dsmodel']
+    branches: ['autobuild', 'dsmodel', 'ds-restrutura*']
 
 jobs:
   build-windows:
