@@ -229,16 +229,26 @@
 #  define S_ISLNK(x) 0
 #endif
 
-#if !defined(__cplusplus) || defined(MKXPZ_NO_EXCEPTIONS)
-#  define MKXPZ_THROW(...) do { fprintf(stderr, "Exception thrown: %s\n", (__VA_ARGS__).what()); fflush(stderr); abort(); } while (0)
-#  define MKXPZ_RETHROW do { } while (0)
-#  define MKXPZ_TRY if (1)
-#  define MKXPZ_CATCH(...) if (0)
-#else
-#  define MKXPZ_THROW(...) throw __VA_ARGS__
-#  define MKXPZ_RETHROW throw
-#  define MKXPZ_TRY try
-#  define MKXPZ_CATCH(...) catch (__VA_ARGS__)
+#ifdef __cplusplus
+#  ifdef MKXPZ_NO_EXCEPTIONS
+extern "C" {
+    int printf(const char *format, ...);
+#    if __cplusplus >= 201103L
+    [[noreturn]] void abort(void) noexcept;
+#    else
+    void abort(void);
+#    endif
+}
+#    define MKXPZ_THROW(...) do { fprintf(stderr, "Exception thrown: %s\n", (__VA_ARGS__).what()); fflush(stderr); abort(); } while (0)
+#    define MKXPZ_RETHROW do { } while (0)
+#    define MKXPZ_TRY if (1)
+#    define MKXPZ_CATCH(...) if (0)
+#  else
+#    define MKXPZ_THROW(...) throw __VA_ARGS__
+#    define MKXPZ_RETHROW throw
+#    define MKXPZ_TRY try
+#    define MKXPZ_CATCH(...) catch (__VA_ARGS__)
+#  endif
 #endif
 
 #if __cplusplus >= 201103L
