@@ -207,6 +207,7 @@
 #  define MKXPZ_NO_THREAD
 #endif
 
+#include <stdarg.h>
 #include <stddef.h>
 
 #if !defined(MKXPZ_NO_PTHREAD_H_MUTEX) || !defined(MKXPZ_NO_PTHREAD_H_THREAD)
