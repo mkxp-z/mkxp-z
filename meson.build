@@ -537,7 +537,7 @@ if use_gles_by_default
     global_args += '-DMKXPZ_USE_GLES_BY_DEFAULT'
 endif
 
-if host_system in ['windows', 'cygwin'] and host_machine.cpu_family() == 'x86'
+if not is_libretro and host_system in ['windows', 'cygwin'] and host_machine.cpu_family() == 'x86'
     global_args += '-masm=intel'
 endif
 
