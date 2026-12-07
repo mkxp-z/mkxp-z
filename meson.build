@@ -40,6 +40,16 @@ android_ndk_root = host_system == 'android' ? run_command(compilers['c'], '-prin
 extra_base_cflags = []
 extra_base_cppflags = []
 
+# Ensure that AT&T assembly syntax is used for all source files except for source files for which we explicitly specify otherwise
+add_global_arguments(meson.get_compiler('c').first_supported_argument('-masm=att'), language: 'c')
+extra_base_cflags += meson.get_compiler('c').first_supported_argument('-masm=att')
+add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-masm=att'), language: 'cpp')
+extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-masm=att')
+if host_system == 'darwin'
+    add_global_arguments(meson.get_compiler('objc').first_supported_argument('-masm=att'), language: 'objc')
+    add_global_arguments(meson.get_compiler('objcpp').first_supported_argument('-masm=att'), language: 'objcpp')
+endif
+
 # A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
 # so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
 # since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
