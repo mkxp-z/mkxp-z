@@ -198,6 +198,9 @@
 #mesondefine MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
 #mesondefine MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
 
+/* Defined as `1` if the C++11 abort function is noexcept, otherwise defined as `0`. */
+#mesondefine MKXPZ_ABORT_IS_NOEXCEPT
+
 #if defined(MKXPZ_NO_STD_MUTEX) && defined(MKXPZ_NO_PTHREAD_H_MUTEX)
 #  define MKXPZ_NO_MUTEX
 #  define MKXPZ_NO_THREADED_AUDIO
@@ -234,7 +237,7 @@
 #  ifdef MKXPZ_NO_EXCEPTIONS
      extern "C" int printf(const char *format, ...);
 #    if __cplusplus >= 201103L
-       extern "C" [[noreturn]] void abort(void) noexcept;
+       extern "C" [[noreturn]] void abort(void) noexcept(MKXPZ_ABORT_IS_NOEXCEPT);
 #    else
        extern "C" void abort(void);
 #    endif

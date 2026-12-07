@@ -421,6 +421,20 @@ else
     error('Failed to detect C++11 basic_string forward declaration style')
 endif
 
+if compilers['cpp'].compiles('''
+    extern "C" [[noreturn]] void abort(void) noexcept(false);
+    #include <cstdlib>
+''', args: ['-std=c++11'], name: 'check if C++11 abort is declared as noexcept(false)')
+    mkxp_polyfill_config.set10('MKXPZ_ABORT_IS_NOEXCEPT', false)
+elif compilers['cpp'].compiles('''
+    extern "C" [[noreturn]] void abort(void) noexcept(true);
+    #include <cstdlib>
+''', args: ['-std=c++11'], name: 'check if C++11 abort is declared as noexcept(true)')
+    mkxp_polyfill_config.set10('MKXPZ_ABORT_IS_NOEXCEPT', true)
+else
+    error('Failed to detect C++11 abort forward declaration style')
+endif
+
 # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
 #
 # ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
