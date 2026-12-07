@@ -207,19 +207,20 @@ if not physfs.found()
     foreach opt, val : cmake_override_options
         physfs_options.set_override_option(opt, val)
     endforeach
-    physfs = declare_dependency(dependencies: [
-        cmake.subproject('physfs', options: physfs_options).dependency('physfs-static'),
-        host_system == 'darwin'
-            ? dependency(
+    physfs = cmake.subproject('physfs', options: physfs_options).dependency('physfs-static')
+    if host_system == 'darwin'
+        physfs = declare_dependency(dependencies: [
+            physfs,
+            dependency(
                 'appleframeworks',
                 modules: [
                     'Foundation',
-                    'IOKit',
+                    meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) == 0 ? 'IOKit' : [], # IOKit is only needed if building for macOS, and not iOS or tvOS
                 ],
                 required: true,
-            )
-            : [],
-    ])
+            ),
+        ])
+    endif
     meson.override_dependency('physfs', physfs, static: true)
 endif
 global_dependencies += physfs
