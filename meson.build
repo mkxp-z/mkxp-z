@@ -399,7 +399,27 @@ mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S_WOE32', is_orbisdev or not compilers
     }
 ''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check'))
 
-mkxp_polyfill_config.set('MKXPZ_USING_GLIBCXX_CXX11_ABI', compilers['cpp'].has_header_symbol('ciso646', '_GLIBCXX_USE_CXX11_ABI', args: ['-std=c++11']) and compilers['cpp'].compute_int('!!_GLIBCXX_USE_CXX11_ABI', args: ['-std=c++11'], prefix: '#include <ciso646>', low: 0, high: 1) == 1)
+if compilers['cpp'].compiles('''
+    namespace std {
+        template <class CharT, class Traits, class Allocator> class basic_string;
+    }
+    #include <string>
+''', args: ['-std=c++11'], name: 'check if C++11 basic_string is declared in the std namespace')
+    mkxp_polyfill_config.set('MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '')
+    mkxp_polyfill_config.set('MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '')
+elif compilers['cpp'].compiles('''
+    namespace std {
+        inline namespace __cxx11 {
+            template <class CharT, class Traits, class Allocator> class basic_string;
+        }
+    }
+    #include <string>
+''', args: ['-std=c++11'], name: 'check if C++11 basic_string is declared in the std::__cxx11 namespace')
+    mkxp_polyfill_config.set('MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', 'inline namespace __cxx11 {')
+    mkxp_polyfill_config.set('MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '}')
+else
+    error('Failed to detect C++11 basic_string forward declaration style')
+endif
 
 # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
 #
