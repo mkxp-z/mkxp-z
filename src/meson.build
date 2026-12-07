@@ -215,7 +215,7 @@ if not physfs.found()
                 'appleframeworks',
                 modules: [
                     'Foundation',
-                    meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) == 0 ? 'IOKit' : [], # IOKit is only needed if building for macOS, and not iOS or tvOS
+                    meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) != 0 ? 'IOKit' : [], # IOKit is only needed if building for macOS, and not iOS or tvOS
                 ],
                 required: true,
             ),
