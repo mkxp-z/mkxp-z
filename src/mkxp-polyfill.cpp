@@ -869,3 +869,12 @@ extern "C" mkxp_thread_id_t mkxp_thread_self(void) {
     return 0;
 #endif
 }
+
+#ifdef MKXPZ_RETRO
+// This function is defined in core/helpers.cpp in OpenAL Soft,
+// but we don't compile core/helpers.cpp in libretro builds because that file has problems compiling for PlayStation 3,
+// so we have a dummy version here in libretro builds to prevent linker errors.
+// We only use OpenAL Soft's loopback driver in libretro builds, which doesn't actually use this function.
+void SetRTPriority() {
+}
+#endif
