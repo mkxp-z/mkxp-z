@@ -641,20 +641,10 @@ if is_libretro
 endif
 global_include_dirs += include_directories('binding')
 
-
-if core_is_static
-    global_dependencies_processed = []
-    foreach dep : global_dependencies
-        global_dependencies_processed += dep.as_link_whole()
-    endforeach
-else
-    global_dependencies_processed = global_dependencies
-endif
-
 global_dependencies += declare_dependency(
     link_with: static_library(
         'mkxp-polyfill',
-        dependencies: global_dependencies_processed,
+        dependencies: global_dependencies,
         c_args: global_args,
         cpp_args: global_args + global_cpp_args + (mkxp_polyfill_needs_cpp17 ? ['-std=c++17'] : []),
         include_directories: global_include_dirs,
@@ -727,19 +717,10 @@ if is_libretro
         ],
     )
 
-    if core_is_static
-        global_dependencies_processed = []
-        foreach dep : global_dependencies
-            global_dependencies_processed += dep.as_link_whole()
-        endforeach
-    else
-        global_dependencies_processed = global_dependencies
-    endif
-
     libmkxp = static_library(
         meson.project_name(),
         sources: global_sources,
-        dependencies: global_dependencies_processed,
+        dependencies: global_dependencies,
         include_directories: global_include_dirs,
         c_args: global_args,
         cpp_args: global_args + global_cpp_args,
@@ -750,13 +731,24 @@ if is_libretro
         gnu_symbol_visibility: 'hidden',
     )
 
+    if core_is_static
+        # We need to do this to force Meson to actually put all of our dependencies' object files into the static libretro core
+        global_dependencies_processed = []
+        foreach dep : global_dependencies
+            global_dependencies_processed += dep.as_link_whole()
+        endforeach
+    else
+        global_dependencies_processed = global_dependencies
+    endif
+
     libretro = build_target(
         meson.project_name() + '_libretro',
         name_prefix: '',
         sources: [
-            git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
+            git_hash_file, # Dummy source file just so that Meson doesn't complain about the libretro core not having any sources
         ],
         link_whole: libmkxp,
+        dependencies: global_dependencies_processed,
         pic: use_pic,
         target_type: core_is_static ? 'static_library' : 'shared_library',
         link_args: global_link_args,
