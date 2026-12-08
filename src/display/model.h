@@ -113,6 +113,11 @@ public:
 	/* Scene batching: beginScene() clears 'target' + depth, draw() adds this
 	 * model to the shared depth buffer, endScene() blits the result into the
 	 * bitmap. Models drawn in one scene occlude each other correctly. */
+	/* Scene point lights used by every draw (until replaced): n entries of
+	 * pos = (x, y, z, radius) in the same space as RenderParams::pos*, and
+	 * col = (r, g, b, 0) with the intensity already multiplied in. n = 0 clears. */
+	static void setSceneLights(int n, const float *pos, const float *col);
+
 	static void beginScene(Bitmap &target);
 	static void endScene();
 	/* Drops the open scene WITHOUT touching the target bitmap and restores the

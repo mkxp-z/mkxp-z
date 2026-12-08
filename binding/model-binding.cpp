@@ -484,6 +484,43 @@ RB_METHOD(modelSceneEffects) {
   return Qtrue;
 }
 
+/* Model.scene_lights?: this engine has point lights in the model shader (Model.set_lights). */
+RB_METHOD(modelSceneLights) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
+/* Model.set_lights(lights): lights = Array of up to 8 Arrays [x, y, z, radius, r, g, b]; position in the same space as
+ * the model origin of Model#draw (x east, y up, z south; map px), radius in px, colour r/g/b 0..1 already multiplied by
+ * the intensity. [] clears. Applies to every following draw until it is called again. */
+RB_METHOD(modelSetLights) {
+  RB_UNUSED_PARAM;
+  VALUE arr;
+  rb_get_args(argc, argv, "o", &arr RB_ARG_END);
+  Check_Type(arr, T_ARRAY);
+
+  float pos[8 * 4];
+  float col[8 * 4];
+  long len = RARRAY_LEN(arr);
+  int n = len > 8 ? 8 : (int) len;
+  for (int i = 0; i < n; ++i)
+  {
+    VALUE l = rb_ary_entry(arr, i);
+    Check_Type(l, T_ARRAY);
+    if (RARRAY_LEN(l) < 7)
+      rb_raise(rb_eArgError, "Model.set_lights: each light needs [x, y, z, radius, r, g, b]");
+    for (int k = 0; k < 4; ++k)
+      pos[i * 4 + k] = (float) NUM2DBL(rb_ary_entry(l, k));
+    for (int k = 0; k < 3; ++k)
+      col[i * 4 + k] = (float) NUM2DBL(rb_ary_entry(l, 4 + k));
+    col[i * 4 + 3] = 0.f;
+    if (pos[i * 4 + 3] < 1.f)
+      pos[i * 4 + 3] = 1.f;   /* radius 0 would divide by zero in the shader */
+  }
+  Model::setSceneLights(n, pos, col);
+  return Qnil;
+}
+
 RB_METHOD(modelSceneActive) {
   RB_UNUSED_PARAM;
   return Model::sceneActive() ? Qtrue : Qfalse;
@@ -518,6 +555,8 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "abort_scene", RUBY_METHOD_FUNC(modelAbortScene), -1);
   rb_define_singleton_method(klass, "scene_aborts", RUBY_METHOD_FUNC(modelSceneAborts), -1);
   rb_define_singleton_method(klass, "scene_effects?", RUBY_METHOD_FUNC(modelSceneEffects), -1);
+  rb_define_singleton_method(klass, "scene_lights?", RUBY_METHOD_FUNC(modelSceneLights), -1);
+  rb_define_singleton_method(klass, "set_lights", RUBY_METHOD_FUNC(modelSetLights), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);
   _rb_define_method(klass, "set_pose", modelSetPose);

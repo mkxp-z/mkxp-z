@@ -911,6 +911,32 @@ struct SceneState
 
 static SceneState scene;
 
+/* Point lights shared by all draws (set from Ruby once per frame) */
+struct SceneLights
+{
+	int n;
+	float pos[8 * 4];
+	float col[8 * 4];
+
+	SceneLights() : n(0) { memset(pos, 0, sizeof(pos)); memset(col, 0, sizeof(col)); }
+};
+
+static SceneLights sceneLights;
+
+void Model::setSceneLights(int n, const float *pos, const float *col)
+{
+	if (n < 0)
+		n = 0;
+	if (n > 8)
+		n = 8;
+	sceneLights.n = n;
+	if (n > 0)
+	{
+		memcpy(sceneLights.pos, pos, sizeof(float) * 4 * n);
+		memcpy(sceneLights.col, col, sizeof(float) * 4 * n);
+	}
+}
+
 /* Undoes what beginScene() pushed. Shared by endScene() and abortScene() so
  * the two can never drift apart. */
 static void popSceneGLState()
@@ -1042,6 +1068,7 @@ void Model::draw(const RenderParams &r)
 		                         clampf(r.toneB / 255.f, -1.f, 1.f),
 		                         clampf(r.toneGray / 255.f, 0.f, 1.f) };
 		shader.setEffects(toneN, clampf(r.opacity, 0.f, 1.f));
+		shader.setLights(sceneLights.n, sceneLights.pos, sceneLights.col);
 	}
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
 

@@ -26,6 +26,7 @@
 
 #include <assert.h>
 #include <string.h>
+#include <stdio.h>
 #include <iostream>
 
 #ifndef MKXPZ_BUILD_XCODE
@@ -794,8 +795,11 @@ ModelShader::ModelShader()
     : ready(false),
       u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
       u_matColor(-1), u_useTexture(-1), u_uvXf(-1),
-      u_tone(-1), u_opacity(-1)
-{}
+      u_tone(-1), u_opacity(-1), u_lightN(-1)
+{
+	for (int i = 0; i < 8; ++i)
+		u_lightP[i] = u_lightC[i] = -1;
+}
 
 void ModelShader::ensureInit()
 {
@@ -817,6 +821,15 @@ void ModelShader::ensureInit()
 	GET_U(uvXf);
 	GET_U(tone);
 	GET_U(opacity);
+	GET_U(lightN);
+	for (int i = 0; i < 8; ++i)
+	{
+		char nm[24];
+		snprintf(nm, sizeof(nm), "lightP[%d]", i);
+		u_lightP[i] = gl.GetUniformLocation(program, nm);
+		snprintf(nm, sizeof(nm), "lightC[%d]", i);
+		u_lightC[i] = gl.GetUniformLocation(program, nm);
+	}
 
 	ready = true;
 }
@@ -845,6 +858,20 @@ void ModelShader::setPlacement(float x, float y, float z, float scale,
 void ModelShader::setUV(const float uv[4])
 {
 	gl.Uniform4f(u_uvXf, uv[0], uv[1], uv[2], uv[3]);
+}
+
+void ModelShader::setLights(int n, const float *pos, const float *col)
+{
+	if (n < 0)
+		n = 0;
+	if (n > MAX_LIGHTS)
+		n = MAX_LIGHTS;
+	gl.Uniform1f(u_lightN, (float) n);
+	for (int i = 0; i < n; ++i)
+	{
+		gl.Uniform4f(u_lightP[i], pos[i*4], pos[i*4+1], pos[i*4+2], pos[i*4+3]);
+		gl.Uniform4f(u_lightC[i], col[i*4], col[i*4+1], col[i*4+2], col[i*4+3]);
+	}
 }
 
 void ModelShader::setEffects(const float tone[4], float opacity)

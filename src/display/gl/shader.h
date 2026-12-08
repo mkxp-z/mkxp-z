@@ -368,11 +368,16 @@ public:
 	void setUV(const float uv[4]);
 	/* tone = RGSS tone normalised (rgb -1..1, gray 0..1); opacity 0..1 */
 	void setEffects(const float tone[4], float opacity);
+	/* n point lights (n <= MAX_LIGHTS): pos = n * (x, y, z, radius), col = n * (r, g, b, unused) */
+	void setLights(int n, const float *pos, const float *col);
+
+	enum { MAX_LIGHTS = 8 };
 
 private:
 	bool ready;
 	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_camYaw, u_matColor, u_useTexture, u_uvXf;
 	GLint u_tone, u_opacity;
+	GLint u_lightP[8], u_lightC[8], u_lightN;
 };
 
 /* Global object containing all available shaders */

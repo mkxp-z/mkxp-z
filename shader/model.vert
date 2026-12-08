@@ -20,6 +20,7 @@ attribute vec3 position;
 attribute vec2 texCoord;
 
 varying vec2 v_texCoord;
+varying vec3 v_world;   // position in the same space as modelA (before the camera yaw): lights use it
 
 const float NEAR = 16.0;
 const float FAR  = 16384.0;
@@ -33,6 +34,7 @@ void main()
 	w.y =  p.y;
 	w.z = -p.x * yaw.x + p.z * yaw.y;
 	w += modelA.xyz;
+	v_world = w;
 
 	// Camera yaw: rotate the world offset (relative to the focus point) into
 	// camera space. Same matrix as the model yaw above and as the Ruby
