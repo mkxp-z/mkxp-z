@@ -1141,11 +1141,8 @@ jobs:
       sha: ${{ steps.short-sha.outputs.sha }}
       artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - id: short-sha
         name: Get Git commit hash
@@ -1156,8 +1153,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git curl build-essential automake libtool zip universal-ctags ruby nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y git curl build-essential automake libtool zip universal-ctags ruby
 
       - name: Set up WASI SDK
         run: |
@@ -1180,20 +1176,10 @@ jobs:
 
       - id: upload-artifact
         name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            import fs from "fs";
-            process.chdir("libretro/build/libretro-stage1");
-            const artifact = new DefaultArtifactClient();
-            const {id, size} = await artifact.uploadArtifact(
-              "stage1.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ steps.short-sha.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `artifact-id=${id}`);
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage1.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ steps.short-sha.outputs.sha }}
+          path: libretro/build/libretro-stage1
 
   wiiurpxtool:
     name: wiiurpxtool
@@ -1202,14 +1188,10 @@ jobs:
     outputs:
       artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           apk update
-          apk add build-base git zlib-dev zlib-static cmake ninja nodejs npm
-          npm install @actions/artifact@4
+          apk add build-base git zlib-dev zlib-static cmake ninja
 
       - name: Build wiiurpxtool
         run: |
@@ -1228,19 +1210,10 @@ jobs:
 
       - id: upload-artifact
         name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fs from "fs";
-            process.chdir("wiiurpxtool-ng");
-            const artifact = new DefaultArtifactClient();
-            const {id, size} = await artifact.uploadArtifact(
-              "wiiurpxtool",
-              ["wiiurpxtool"],
-              ".",
-            );
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `artifact-id=${id}`);
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: wiiurpxtool
+          path: wiiurpxtool-ng
 
   build-libretro-windows:
     needs: build-libretro-stage1
@@ -1428,13 +1401,10 @@ jobs:
             suite: xenial
             cache: true
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake nodejs npm
+          sudo apt install -y git build-essential meson cmake
           if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
           then
             # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
@@ -1445,10 +1415,9 @@ jobs:
             sudo apt install -y clang lld llvm
           fi
           echo "linker=$linker" >> "$GITHUB_ENV"
-          npm install @actions/artifact@4 fast-glob@3
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Set up sysroot
         run: |
@@ -1512,14 +1481,10 @@ jobs:
           grep "^$fs_spec " /proc/mounts | cut -d ' ' -f 2 | sort -r | tr '\n' '\0' | xargs -0 -n 1 printf '%b\0' | xargs -0 -n 1 sudo umount
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
       - name: Configure core
         run: |
@@ -1568,18 +1533,10 @@ jobs:
           mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.linux-gnu.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.linux-gnu.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-android:
     needs: build-libretro-stage1
@@ -1614,14 +1571,10 @@ jobs:
             cpu: x86_64
             endian: little
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential llvm meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y git build-essential llvm meson cmake
 
       - id: ndk
         name: Set up Android NDK
@@ -1631,17 +1584,13 @@ jobs:
           add-to-path: false
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
       - name: Configure core
         run: |
@@ -1671,32 +1620,20 @@ jobs:
           mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.android.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.android.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-webos:
     needs: build-libretro-stage1
     name: LR webOS
     runs-on: ubuntu-latest
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y git build-essential meson cmake
 
       - name: Set up webOS SDK
         run: |
@@ -1707,17 +1644,13 @@ jobs:
           rm ${{ runner.temp }}/webos-sdk.tar.gz
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
       - name: Configure core
         run: |
@@ -1745,18 +1678,10 @@ jobs:
           mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.webos.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.webos.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-darwin:
     needs: build-libretro-stage1
@@ -1803,27 +1728,19 @@ jobs:
             cpu: generic-armv8-a
             endian: little
     steps:
-      - name: Expose Actions environment
-        uses: crazy-max/ghaction-github-runtime@v3
-
       - name: Install dependencies
         run: |
-          brew uninstall -f --ignore-dependencies git meson cmake node
-          brew install -q git meson cmake node
-          npm install @actions/artifact@4 fast-glob@3
+          brew uninstall -f --ignore-dependencies git meson cmake
+          brew install -q git meson cmake
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
       - name: Configure core
         run: |
@@ -1853,18 +1770,10 @@ jobs:
           mv mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.${{ matrix.system_mkxpz }}.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.${{ matrix.system_mkxpz }}.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-emscripten:
     needs: build-libretro-stage1
@@ -1877,14 +1786,10 @@ jobs:
           - threading: threaded
           - threading: unthreaded
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake jq nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y git build-essential meson cmake jq
 
       - name: Set up Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
@@ -1892,17 +1797,13 @@ jobs:
           version: 4.0.8
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
       - name: Configure core
         run: |
@@ -1954,18 +1855,10 @@ jobs:
           mv mkxp-z_libretro.js ${{ runner.temp }}/dist/mkxp-z_libretro.js
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.emscripten.${{ matrix.threading }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.emscripten.${{ matrix.threading }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-ps3:
     needs: build-libretro-stage1
