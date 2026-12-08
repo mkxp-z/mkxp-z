@@ -1420,7 +1420,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake
+          sudo apt install -y ccache cmake git meson
           if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
           then
             # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
@@ -1624,7 +1624,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential llvm meson cmake
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
 
       - id: ndk
         name: Set up Android NDK
@@ -1680,7 +1681,7 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1713,7 +1714,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
 
       - name: Set up webOS SDK
         run: |
@@ -1935,7 +1937,9 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake jq
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+          sudo apt install -y curl jq
 
       - name: Set up Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
