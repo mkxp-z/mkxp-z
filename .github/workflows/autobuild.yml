@@ -1294,7 +1294,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ matrix.arch_gcc }}-strip mkxp-z_libretro.dll && mv mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ matrix.arch_gcc }}-strip build/mkxp-z_libretro.dll && mv build/mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1559,7 +1560,8 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1681,7 +1683,8 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1770,7 +1773,8 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1896,7 +1900,8 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && strip -x mkxp-z_libretro.dylib && mv mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && strip -x build/mkxp-z_libretro.dylib && mv build/mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -1999,7 +2004,8 @@ jobs:
         id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ${{ runner.temp }}) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ${{ runner.temp }}) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2093,7 +2099,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2180,7 +2187,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2268,7 +2276,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2382,7 +2391,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2466,7 +2476,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
@@ -2555,7 +2566,8 @@ jobs:
         id: build
         run: |
           mkdir ~/dist
-          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~/dist/libretro_libnx.a) || exit_code=$?
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~/dist/libretro_libnx.a) || exit_code=$?
           echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
           date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
