@@ -54,6 +54,17 @@ public:
 		 * point exactly like the Ruby Camera#rotate does. 0 = the caller already
 		 * rotated the position itself (the old behaviour). */
 		float camYawDeg;
+		/* 0..1; below 1 the model is drawn with a screen-door dither (no
+		 * blending). 1 = opaque. */
+		float opacity;
+		/* RGSS tone applied by the shader to THIS draw only: rgb in
+		 * -255..255, gray in 0..255. All zero = no tone. Lets one scene mix
+		 * toned and untoned (glowing) models with a common depth buffer. */
+		float toneR, toneG, toneB, toneGray;
+		/* Bit 0: depth test LEQUAL for this draw (a model drawn over its own
+		 * twin at exactly the same depth, e.g. the glow layer of a building,
+		 * wins the tie instead of being rejected). */
+		int flags;
 	};
 
 	/* Accepts Wavefront OBJ text, or a glTF 2.0 file (.glb bytes, or .gltf

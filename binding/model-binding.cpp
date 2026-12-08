@@ -366,13 +366,20 @@ static Model::RenderParams parseRenderParams(VALUE params) {
     rb_raise(rb_eArgError,
              "render parameters need 12 numbers: pitch, focal, zoom, "
              "center_x, center_y, target_x, target_y, x, y, z, scale, yaw "
-             "(optional 13th: camera yaw in degrees, applied by the shader)");
+             "(optional 13th: camera yaw in degrees, applied by the shader; "
+             "optional 14th: opacity 0..1; optional 15th-18th: tone "
+             "red, green, blue (-255..255) and gray (0..255); "
+             "optional 19th: flags, bit 0 = depth test LEQUAL)");
 
-  double v[13];
+  double v[19];
   for (int i = 0; i < 12; ++i)
     v[i] = NUM2DBL(rb_ary_entry(params, i));
-  /* Optional 13th number: camera yaw. Absent = 0 = old behaviour. */
-  v[12] = RARRAY_LEN(params) > 12 ? NUM2DBL(rb_ary_entry(params, 12)) : 0.0;
+  /* Optional numbers: absent = old behaviour (no camera yaw, opaque, no tone). */
+  const long n = RARRAY_LEN(params);
+  v[12] = n > 12 ? NUM2DBL(rb_ary_entry(params, 12)) : 0.0;
+  v[13] = n > 13 ? NUM2DBL(rb_ary_entry(params, 13)) : 1.0;
+  for (int i = 14; i < 19; ++i)
+    v[i] = n > i ? NUM2DBL(rb_ary_entry(params, i)) : 0.0;
 
   Model::RenderParams rp;
   rp.pitchDeg = (float) v[0];
@@ -388,6 +395,12 @@ static Model::RenderParams parseRenderParams(VALUE params) {
   rp.scale    = (float) v[10];
   rp.yawDeg   = (float) v[11];
   rp.camYawDeg = (float) v[12];
+  rp.opacity  = (float) v[13];
+  rp.toneR    = (float) v[14];
+  rp.toneG    = (float) v[15];
+  rp.toneB    = (float) v[16];
+  rp.toneGray = (float) v[17];
+  rp.flags    = (int) v[18];
 
   return rp;
 }
@@ -464,6 +477,13 @@ RB_METHOD(modelSceneAborts) {
   return INT2NUM(Model::sceneAbortCount());
 }
 
+/* Model.scene_effects?: this engine accepts the 14th-18th render numbers
+ * (opacity and per-draw tone). The plugin uses it to detect the feature. */
+RB_METHOD(modelSceneEffects) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
 RB_METHOD(modelSceneActive) {
   RB_UNUSED_PARAM;
   return Model::sceneActive() ? Qtrue : Qfalse;
@@ -497,6 +517,7 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "scene_active?", RUBY_METHOD_FUNC(modelSceneActive), -1);
   rb_define_singleton_method(klass, "abort_scene", RUBY_METHOD_FUNC(modelAbortScene), -1);
   rb_define_singleton_method(klass, "scene_aborts", RUBY_METHOD_FUNC(modelSceneAborts), -1);
+  rb_define_singleton_method(klass, "scene_effects?", RUBY_METHOD_FUNC(modelSceneEffects), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);
   _rb_define_method(klass, "set_pose", modelSetPose);

@@ -793,7 +793,8 @@ void Lanczos3Shader::setTexSize(const Vec2i &value)
 ModelShader::ModelShader()
     : ready(false),
       u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
-      u_matColor(-1), u_useTexture(-1), u_uvXf(-1)
+      u_matColor(-1), u_useTexture(-1), u_uvXf(-1),
+      u_tone(-1), u_opacity(-1)
 {}
 
 void ModelShader::ensureInit()
@@ -814,6 +815,8 @@ void ModelShader::ensureInit()
 	GET_U(matColor);
 	GET_U(useTexture);
 	GET_U(uvXf);
+	GET_U(tone);
+	GET_U(opacity);
 
 	ready = true;
 }
@@ -842,6 +845,12 @@ void ModelShader::setPlacement(float x, float y, float z, float scale,
 void ModelShader::setUV(const float uv[4])
 {
 	gl.Uniform4f(u_uvXf, uv[0], uv[1], uv[2], uv[3]);
+}
+
+void ModelShader::setEffects(const float tone[4], float opacity)
+{
+	gl.Uniform4f(u_tone, tone[0], tone[1], tone[2], tone[3]);
+	gl.Uniform1f(u_opacity, opacity);
 }
 
 void ModelShader::setMaterial(bool useTexture, const float color[4])

@@ -915,6 +915,7 @@ static SceneState scene;
  * the two can never drift apart. */
 static void popSceneGLState()
 {
+	gl.DepthFunc(GL_LESS);   /* a draw that threw may have left LEQUAL */
 	gl.Disable(GL_DEPTH_TEST);
 
 	glState.clearColor.pop();
@@ -1006,6 +1007,11 @@ bool Model::sceneActive()
 	return scene.active;
 }
 
+static inline float clampf(float v, float lo, float hi)
+{
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
 void Model::draw(const RenderParams &r)
 {
 	guardDisposed();
@@ -1030,6 +1036,13 @@ void Model::draw(const RenderParams &r)
 	shader.setCamera(sinP, cosP, r.focal, camH, g0, r.centerX, r.centerY,
 	                 sinf(camYaw), cosf(camYaw));
 	shader.setTarget(r.targetX, r.targetY, scene.w, scene.h);
+	{
+		const float toneN[4] = { clampf(r.toneR / 255.f, -1.f, 1.f),
+		                         clampf(r.toneG / 255.f, -1.f, 1.f),
+		                         clampf(r.toneB / 255.f, -1.f, 1.f),
+		                         clampf(r.toneGray / 255.f, 0.f, 1.f) };
+		shader.setEffects(toneN, clampf(r.opacity, 0.f, 1.f));
+	}
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
 
 	if (p->poseDirty)
@@ -1041,6 +1054,10 @@ void Model::draw(const RenderParams &r)
 	}
 
 	GLMeta::vaoBind(p->vao);
+
+	const bool depthEqual = (r.flags & 1) != 0;
+	if (depthEqual)
+		gl.DepthFunc(GL_LEQUAL);
 
 	for (size_t i = 0; i < p->mats.size(); ++i)
 	{
@@ -1072,6 +1089,9 @@ void Model::draw(const RenderParams &r)
 		if (textured)
 			TEX::setRepeat(false);
 	}
+
+	if (depthEqual)
+		gl.DepthFunc(GL_LESS);
 
 	GLMeta::vaoUnbind(p->vao);
 }
