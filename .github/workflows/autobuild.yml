@@ -1246,7 +1246,8 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1263,12 +1264,19 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           sed 's/^  //' << EOF | tee -a ~/cross.toml
             [binaries]
-            c = '${{ matrix.arch_gcc }}-gcc'
-            cpp = '${{ matrix.arch_gcc }}-g++'
+            c = ['ccache', '${{ matrix.arch_gcc }}-gcc']
+            cpp = ['ccache', '${{ matrix.arch_gcc }}-g++']
             windres = '${{ matrix.arch_gcc }}-windres'
             ar = '${{ matrix.arch_gcc }}-ar'
             cmake = 'cmake'
@@ -1283,12 +1291,20 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          ${{ matrix.arch_gcc }}-strip mkxp-z_libretro.dll
-          mv mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ matrix.arch_gcc }}-strip mkxp-z_libretro.dll && mv mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         run: |
@@ -1343,7 +1359,7 @@ jobs:
             endian: little
             distro: ubuntu
             suite: xenial
-            cache: true
+            cache: false
           - arch_mkxpz: i386
             arch_debian: i386
             cpu-family: x86
@@ -1399,7 +1415,7 @@ jobs:
             endian: little
             distro: ubuntu
             suite: xenial
-            cache: true
+            cache: false
     steps:
       - name: Install dependencies
         run: |
@@ -1486,6 +1502,21 @@ jobs:
           artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
           path: libretro/build/libretro-stage1
 
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           target=${{ matrix.cpu }}-linux-gnu${{ case(matrix.cpu-family == 'arm', 'eabihf', '') }}
@@ -1525,12 +1556,27 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          llvm-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
+          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -1552,24 +1598,28 @@ jobs:
             cpu_family: arm
             cpu: generic-armv7-a
             endian: little
+            cache: false
           - arch_mkxpz: arm64
             arch_llvm: aarch64-linux-android21
             arch_cmake: aarch64
             cpu_family: aarch64
             cpu: generic-armv8-a
             endian: little
+            cache: false
           - arch_mkxpz: x86
             arch_llvm: i686-linux-android24
             arch_cmake: i686
             cpu_family: x86
             cpu: i686
             endian: little
+            cache: false
           - arch_mkxpz: x86_64
             arch_llvm: x86_64-linux-android21
             arch_cmake: x86_64
             cpu_family: x86_64
             cpu: x86_64
             endian: little
+            cache: false
     steps:
       - name: Install dependencies
         run: |
@@ -1592,12 +1642,27 @@ jobs:
           artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
           path: libretro/build/libretro-stage1
 
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-android-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']
-            cpp = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']
+            c = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']
             ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'
             cmake = 'cmake'
             [host_machine]
@@ -1612,12 +1677,27 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          llvm-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so
+          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -1652,12 +1732,27 @@ jobs:
           artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
           path: libretro/build/libretro-stage1
 
+      - name: Restore from cache
+        if: false
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-webos-
+          restore-keys: libretro-webos-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc'
-            cpp = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++'
+            c = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc']
+            cpp = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++']
             ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'
             cmake = 'cmake'
             [host_machine]
@@ -1670,12 +1765,27 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=auto -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip mkxp-z_libretro.so && mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-webos-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -1700,6 +1810,7 @@ jobs:
             cpu_family: aarch64
             cpu: generic-armv8-a
             endian: little
+            cache: false
           - system_name: macOS
             system_mkxpz: macos
             sdk: macosx
@@ -1709,6 +1820,7 @@ jobs:
             cpu_family: x86_64
             cpu: x86_64
             endian: little
+            cache: false
           - system_name: iOS
             system_mkxpz: ios
             sdk: iphoneos
@@ -1718,6 +1830,7 @@ jobs:
             cpu_family: aarch64
             cpu: generic-armv8-a
             endian: little
+            cache: false
           - system_name: tvOS
             system_mkxpz: tvos
             sdk: appletvos
@@ -1727,6 +1840,7 @@ jobs:
             cpu_family: aarch64
             cpu: generic-armv8-a
             endian: little
+            cache: false
     steps:
       - name: Install dependencies
         run: |
@@ -1742,14 +1856,29 @@ jobs:
           artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
           path: libretro/build/libretro-stage1
 
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-darwin-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']
-            cpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']
-            objc = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']
-            objcpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']
+            c = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--target=${{ matrix.arch_llvm }}']
+            objc = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--target=${{ matrix.arch_llvm }}']
+            objcpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--target=${{ matrix.arch_llvm }}']
             ar = 'ar'
             cmake = 'cmake'
             [host_machine]
@@ -1762,12 +1891,27 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          strip -x mkxp-z_libretro.dylib
-          mv mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib
+          (CLICOLOR_FORCE=1 ninja -C build -v && strip -x mkxp-z_libretro.dylib && mv mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -1784,7 +1928,9 @@ jobs:
       matrix:
         include:
           - threading: threaded
+            cache: false
           - threading: unthreaded
+            cache: false
     steps:
       - name: Install dependencies
         run: |
@@ -1805,12 +1951,27 @@ jobs:
           artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
           path: libretro/build/libretro-stage1
 
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-
+          restore-keys: libretro-emscripten-${{ matrix.threading }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = 'emcc'
-            cpp = 'em++'
+            c = ['ccache', 'emcc']
+            cpp = ['ccache', 'em++']
             ar = 'emar'
             cmake = 'cmake'
             [host_machine]
@@ -1831,11 +1992,27 @@ jobs:
           CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ${{ runner.temp }}
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ${{ runner.temp }}) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1877,7 +2054,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1894,17 +2073,33 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps3.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1946,7 +2141,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1963,17 +2160,33 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-3ds.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -2016,7 +2229,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -2033,17 +2248,33 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-vita.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -2090,7 +2321,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -2129,17 +2362,33 @@ jobs:
           fi
           wiiurpxtool
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-wiiu.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -2177,9 +2426,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          apk add git jq curl python3 gcc g++ ninja nodejs npm
+          apk add ccache git python3
           python3 -m ensurepip
-          python3 -m pip install meson cmake
+          python3 -m pip install cmake meson
+          apk add curl jq
+          apk add npm nodejs
           npm install @actions/artifact@4 fast-glob@3
 
       - name: Checkout repository
@@ -2195,17 +2446,33 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps4.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -2249,7 +2516,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -2266,17 +2535,33 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-switch.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~/dist/libretro_libnx.a
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv mkxp-z_libretro.a ~/dist/libretro_libnx.a) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - id: upload-artifact
         name: Upload artifact
@@ -2319,7 +2604,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 

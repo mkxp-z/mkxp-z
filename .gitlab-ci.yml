@@ -31,16 +31,17 @@
   extends:
     - .miniforge
   variables:
-    MINIFORGE_PACKAGES: git meson cmake
+    MINIFORGE_PACKAGES: cmake git meson
   before_script:
     - !reference [.miniforge, before_script]
     - git config --global --add safe.directory "$(pwd)"
 
 .deps-linux-alpine:
   before_script:
-    - sudo apk add git python3 gcc g++ ninja
+    - sudo apk add git ninja python3
     - python3 -m ensurepip
     - python3 -m pip install meson cmake
+    - sudo apk add gcc g++
     - export PATH="$HOME/.local/bin:$PATH"
     - git config --global --add safe.directory "$(pwd)"
 
