@@ -1,0 +1,15 @@
+# A template function `UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<T>::allocate(uint32_t count)` is defined in src/libANGLE/renderer/vulkan/vk_cache_utils.cpp.
+# However, because this template function is defined in a .cpp source file instead of a header file, compiler optimizations may optimize away some or all of the template instantiations of this template function that are used by ANGLE, leading to linker errors.
+# So this patch adds explicit instantiations of all template instantiations of this function that are needed by ANGLE into src/libANGLE/renderer/vulkan/vk_cache_utils.cpp to prevent the compiler from optimizing them away.
+
+--- a/src/libANGLE/renderer/vulkan/vk_cache_utils.cpp
++++ b/src/libANGLE/renderer/vulkan/vk_cache_utils.cpp
+@@ -7288,7 +7288,7 @@ T *UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<T>::allocate(uint32_t co
+ 
+     return &mCurrentVector->front();
+ }
+-
++template VkDescriptorBufferInfo *UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<VkDescriptorBufferInfo>::allocate(uint32_t count); template VkDescriptorImageInfo *UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<VkDescriptorImageInfo>::allocate(uint32_t count); template VkWriteDescriptorSet *UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<VkWriteDescriptorSet>::allocate(uint32_t count); template VkBufferView *UpdateDescriptorSetsBuilder::DescriptorInfoAllocator<VkBufferView>::allocate(uint32_t count);
+ uint32_t UpdateDescriptorSetsBuilder::WriteDescriptorSetAllocator::updateDescriptorSets(
+     VkDevice device) const
+ {
