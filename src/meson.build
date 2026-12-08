@@ -537,7 +537,10 @@ have_pipewire = false
 have_pulseaudio = false
 
 openal = dependency('openal', allow_fallback: false, required: get_option('openal_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+using_vendored_openal = false
 if not openal.found()
+    using_vendored_openal = true
+
     fmt = dependency('fmt', allow_fallback: false, required: get_option('fmt_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
     if not fmt.found()
         fmt_options = cmake.subproject_options()

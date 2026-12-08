@@ -946,7 +946,7 @@ else
     endif
 endif
 
-if openal.type_name() == 'internal'
+if using_vendored_openal
     summary('ALSA', have_alsa, bool_yn: true)
 endif
 summary('ANGLE', have_angle, bool_yn: true)
@@ -957,17 +957,17 @@ if have_angle
     summary('ANGLE Vulkan backend', have_angle_vulkan, bool_yn: true)
 endif
 summary('Extra shaders', have_extra_shaders, bool_yn: true)
-if openal.type_name() == 'internal'
+if using_vendored_openal
     summary('JACK Audio Connection Kit', have_jack, bool_yn: true)
 endif
 summary('OpenSSL', have_openssl, bool_yn: true)
-if openal.type_name() == 'internal'
+if using_vendored_openal
     summary('OSS', have_oss, bool_yn: true)
 endif
-if openal.type_name() == 'internal'
+if using_vendored_openal
     summary('PipeWire', have_pipewire, bool_yn: true)
 endif
-if openal.type_name() == 'internal'
+if using_vendored_openal
     summary('PulseAudio', have_pulseaudio, bool_yn: true)
 endif
 summary('License', gplv3_features.length() != 0 ? 'GPL-3.0-or-later' : 'GPL-2.0-or-later')
