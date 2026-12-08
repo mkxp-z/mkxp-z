@@ -735,7 +735,7 @@ if is_libretro
         # We need to do this to force Meson to actually put all of our dependencies' object files into the static libretro core
         global_dependencies_processed = []
         foreach dep : global_dependencies
-            global_dependencies_processed += dep.as_link_whole()
+            global_dependencies_processed += dep.type_name() == 'internal' ? dep.as_link_whole() : dep
         endforeach
     else
         global_dependencies_processed = global_dependencies

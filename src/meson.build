@@ -209,7 +209,7 @@ if not physfs.found()
     endforeach
     physfs = cmake.subproject('physfs', options: physfs_options).dependency('physfs-static')
     if host_system == 'darwin'
-        physfs = declare_dependency(dependencies: [
+        physfs = [
             physfs,
             dependency(
                 'appleframeworks',
@@ -219,9 +219,9 @@ if not physfs.found()
                 ],
                 required: true,
             ),
-        ])
+        ]
     endif
-    meson.override_dependency('physfs', physfs, static: true)
+    meson.override_dependency('physfs', declare_dependency(dependencies: physfs), static: true)
 endif
 global_dependencies += physfs
 
@@ -556,6 +556,7 @@ if not openal.found()
         fmt = cmake.subproject('fmt', options: fmt_options).dependency('fmt')
         meson.override_dependency('fmt', fmt, static: true)
     endif
+    global_dependencies += fmt
 
     if not is_libretro and is_unix
         have_oss = meson.get_compiler('c').has_header_symbol('sys/soundcard.h', 'SOUND_VERSION', required: get_option('oss'))
@@ -733,10 +734,10 @@ if not openal.found()
     }
     openal = subproject('openal-soft', default_options: openal_options).get_variable('openal_dep')
     if host_system == 'android'
-        openal = declare_dependency(dependencies: [
+        openal = [
             openal,
             meson.get_compiler('c').find_library('log', required: true),
-        ])
+        ]
     endif
 endif
 global_dependencies += openal
@@ -780,20 +781,15 @@ if not vorbis.found()
     foreach opt, val : cmake_override_options
         vorbis_options.set_override_option(opt, val)
     endforeach
-    vorbis = declare_dependency(dependencies: [
-        ogg,
-        cmake.subproject('vorbis', options: vorbis_options).dependency('vorbis'),
-    ])
-    vorbisfile = declare_dependency(dependencies: [
-        vorbis,
-        cmake.subproject('vorbis', options: vorbis_options).dependency('vorbisfile'),
-    ])
-    meson.override_dependency('vorbis', vorbis, static: true)
-    meson.override_dependency('vorbisfile', vorbisfile, static: true)
+    vorbis = cmake.subproject('vorbis', options: vorbis_options).dependency('vorbis')
+    vorbisfile = cmake.subproject('vorbis', options: vorbis_options).dependency('vorbisfile')
+    meson.override_dependency('vorbis', declare_dependency(dependencies: [ogg, vorbis]), static: true)
+    meson.override_dependency('vorbisfile', declare_dependency(dependencies: [ogg, vorbis, vorbisfile]), static: true)
 else
     vorbisfile = dependency('vorbisfile', allow_fallback: false, required: true)
 endif
-global_dependencies += [vorbis, vorbisfile]
+global_dependencies += vorbis
+global_dependencies += vorbisfile
 
 if is_libretro
     flac_options = cmake.subproject_options()
@@ -814,6 +810,7 @@ if is_libretro
     })
     flac = cmake.subproject('flac', options: flac_options).dependency('FLAC')
     meson.override_dependency('flac', flac, static: true)
+    global_dependencies += flac
 
     opus_options = cmake.subproject_options()
     opus_options.add_cmake_defines(cmake_base_options + {
@@ -831,6 +828,7 @@ if is_libretro
     })
     opus = cmake.subproject('opus', options: opus_options).dependency('opus')
     meson.override_dependency('opus', opus, static: true)
+    global_dependencies += opus
 
     mpg123_options = cmake.subproject_options()
     mpg123_options.add_cmake_defines(cmake_base_options + {
@@ -843,17 +841,16 @@ if is_libretro
         'FIFO': false,
     })
     mpg123 = cmake.subproject('mpg123', options: mpg123_options)
-    mpg123 = declare_dependency(
-        dependencies: [
-            mpg123.dependency('libmpg123'),
-            mpg123.dependency('compat'),
-        ],
-        compile_args: [
+    mpg123 = [
+        mpg123.dependency('libmpg123'),
+        mpg123.dependency('compat'),
+        declare_dependency(compile_args: [
             '-D_FILE_OFFSET_BITS=64',
             '-DMPG123_NO_LARGENAME',
-        ],
-    )
-    meson.override_dependency('libmpg123', mpg123, static: true)
+        ]),
+    ]
+    meson.override_dependency('libmpg123', declare_dependency(dependencies: mpg123), static: true)
+    global_dependencies += mpg123
 
     libsndfile_options = meson_base_options + {
         'examples': false,
@@ -1250,12 +1247,12 @@ if not fluidsynth.found()
     endforeach
     fluidsynth = cmake.subproject('fluidsynth', options: fluidsynth_options).dependency('libfluidsynth')
     if host_system == 'android'
-        fluidsynth = declare_dependency(dependencies: [
+        fluidsynth = [
             fluidsynth,
             meson.get_compiler('c').find_library('log', required: true),
-        ])
+        ]
     endif
-    meson.override_dependency('fluidsynth', fluidsynth, static: true)
+    meson.override_dependency('fluidsynth', declare_dependency(dependencies: fluidsynth), static: true)
 endif
 global_dependencies += fluidsynth
 
