@@ -68,11 +68,24 @@ When building for Android, you need to add additional lines of the following for
 CMAKE_SYSTEM_PROCESSOR = '<armv7-a|aarch64|i686|x86_64>'
 ```
 
+When building for Darwin (macOS, iOS, tvOS, etc.), you need to also specify, under `[binaries]`, an Objective-C compiler and Objective-C++ compiler for the host machine, as some Apple system APIs require Objective-C:
+
+```toml
+objc = '<path to the Objective-C compiler that compiles for the host machine>'
+objcpp = '<path to the Objective-C++ compiler that compiles for the host machine>'
+```
+
 When building for Emscripten, you need to add additional lines of the following format at the bottom of the cross file, replacing the angle-bracket strings with the correct values:
 
 ```toml
 [properties]
 cmake_toolchain_file = '<path to Emscripten root directory>/cmake/Modules/Platform/Emscripten.cmake'
+```
+
+When building for Windows, you need to also specify, under `[binaries]`, a Windows resource compiler:
+
+```toml
+windres = '<path to the windres program that compiles Windows resources for the host machine>'
 ```
 
 Once the cross file is set up, go to the root directory of this repository and run these commands to build the core, replacing the angle-bracket strings with the correct values.
