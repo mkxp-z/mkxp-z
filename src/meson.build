@@ -964,7 +964,7 @@ if not is_libretro
         meson.override_dependency('sdl2_ttf', sdl2_ttf, static: true)
     endif
     global_dependencies += sdl2_ttf
-    
+
     if sdl2_ttf.type_name() == 'internal'
         global_args += '-DMKXPZ_TTF_FONT=_TTF_Font'
     elif meson.get_compiler('c').compiles('''
@@ -1300,7 +1300,7 @@ if not is_libretro
             libffi_includes = ['-I' + libffi.get_variable(pkgconfig: 'includedir')]
             libffi_libs = ['-L' + libffi.get_variable(pkgconfig: 'libdir')]
         endif
-    
+
         libyaml = dependency('yaml-0.1', allow_fallback: false, method: 'pkg-config', required: get_option('libyaml_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
         if not libyaml.found()
             libyaml_options = cmake.subproject_options()
@@ -1318,7 +1318,7 @@ if not is_libretro
             libyaml_includes = ['-I' + libyaml.get_variable(pkgconfig: 'includedir')]
             libyaml_libs = ['-L' + libyaml.get_variable(pkgconfig: 'libdir')]
         endif
-    
+
         ruby_internal_cflags = []
         ruby_external_cflags = []
         ruby_internal_ldflags = []
