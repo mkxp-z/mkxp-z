@@ -1178,7 +1178,9 @@ if not theora.found()
 endif
 global_dependencies += theora
 
-theoraplay_options = meson_base_options
+theoraplay_options = meson_base_options + {
+    'thread': have_any_thread ? 'auto' : 'disabled',
+}
 theoraplay = subproject('theoraplay', default_options: theoraplay_options).get_variable('theoraplay')
 if not subproject('theoraplay', default_options: theoraplay_options).get_variable('have_thread')
     global_args += '-DMKXPZ_THEORAPLAY_NO_THREAD'
