@@ -35,6 +35,7 @@ typedef void (APIENTRYP _PFNGLCLEARCOLORPROC) (GLclampf red, GLclampf green, GLc
 typedef void (APIENTRYP _PFNGLCLEARPROC) (GLbitfield mask);
 typedef void (APIENTRYP _PFNGLCOLORMASKPROC) (GLboolean r, GLboolean g, GLboolean b, GLboolean a);
 typedef void (APIENTRYP _PFNGLDEPTHFUNCPROC) (GLenum func);
+typedef void (APIENTRYP _PFNGLDEPTHMASKPROC) (GLboolean flag);
 typedef const GLubyte * (APIENTRYP _PFNGLGETSTRINGPROC) (GLenum name);
 typedef void (APIENTRYP _PFNGLGETINTEGERVPROC) (GLenum pname, GLint *params);
 typedef void (APIENTRYP _PFNGLPIXELSTOREIPROC) (GLenum pname, GLint param);
@@ -137,6 +138,7 @@ typedef void (APIENTRYP _PFNGLRELEASESHADERCOMPILERPROC) (void);
 	GL_FUN(Clear, _PFNGLCLEARPROC) \
 	GL_FUN(ColorMask, _PFNGLCOLORMASKPROC) \
 	GL_FUN(DepthFunc, _PFNGLDEPTHFUNCPROC) \
+	GL_FUN(DepthMask, _PFNGLDEPTHMASKPROC) \
 	GL_FUN(GetString, _PFNGLGETSTRINGPROC) \
 	GL_FUN(GetIntegerv, _PFNGLGETINTEGERVPROC) \
 	GL_FUN(PixelStorei, _PFNGLPIXELSTOREIPROC) \

@@ -63,7 +63,8 @@ public:
 		float toneR, toneG, toneB, toneGray;
 		/* Bit 0: depth test LEQUAL for this draw (a model drawn over its own
 		 * twin at exactly the same depth, e.g. the glow layer of a building,
-		 * wins the tie instead of being rejected). */
+		 * wins the tie instead of being rejected). Bit 1: additive light sprite (depth tested, no depth write, colour
+		 * added with texture alpha * opacity; tone and lights are not applied). */
 		int flags;
 	};
 

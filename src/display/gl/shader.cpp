@@ -795,7 +795,7 @@ ModelShader::ModelShader()
     : ready(false),
       u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
       u_matColor(-1), u_useTexture(-1), u_uvXf(-1),
-      u_tone(-1), u_opacity(-1), u_lightN(-1)
+      u_tone(-1), u_opacity(-1), u_additive(-1), u_lightN(-1)
 {
 	for (int i = 0; i < 8; ++i)
 		u_lightP[i] = u_lightC[i] = -1;
@@ -821,6 +821,7 @@ void ModelShader::ensureInit()
 	GET_U(uvXf);
 	GET_U(tone);
 	GET_U(opacity);
+	GET_U(additive);
 	GET_U(lightN);
 	for (int i = 0; i < 8; ++i)
 	{
@@ -874,10 +875,11 @@ void ModelShader::setLights(int n, const float *pos, const float *col)
 	}
 }
 
-void ModelShader::setEffects(const float tone[4], float opacity)
+void ModelShader::setEffects(const float tone[4], float opacity, bool additive)
 {
 	gl.Uniform4f(u_tone, tone[0], tone[1], tone[2], tone[3]);
 	gl.Uniform1f(u_opacity, opacity);
+	gl.Uniform1f(u_additive, additive ? 1.f : 0.f);
 }
 
 void ModelShader::setMaterial(bool useTexture, const float color[4])

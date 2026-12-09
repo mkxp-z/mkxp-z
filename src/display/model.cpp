@@ -942,6 +942,7 @@ void Model::setSceneLights(int n, const float *pos, const float *col)
 static void popSceneGLState()
 {
 	gl.DepthFunc(GL_LESS);   /* a draw that threw may have left LEQUAL */
+	gl.DepthMask(GL_TRUE);   /* ... or the depth mask off (additive light) */
 	gl.Disable(GL_DEPTH_TEST);
 
 	glState.clearColor.pop();
@@ -1067,7 +1068,7 @@ void Model::draw(const RenderParams &r)
 		                         clampf(r.toneG / 255.f, -1.f, 1.f),
 		                         clampf(r.toneB / 255.f, -1.f, 1.f),
 		                         clampf(r.toneGray / 255.f, 0.f, 1.f) };
-		shader.setEffects(toneN, clampf(r.opacity, 0.f, 1.f));
+		shader.setEffects(toneN, clampf(r.opacity, 0.f, 1.f), (r.flags & 2) != 0);
 		shader.setLights(sceneLights.n, sceneLights.pos, sceneLights.col);
 	}
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
@@ -1085,6 +1086,17 @@ void Model::draw(const RenderParams &r)
 	const bool depthEqual = (r.flags & 1) != 0;
 	if (depthEqual)
 		gl.DepthFunc(GL_LEQUAL);
+
+	/* flags bit 1: additive light sprite. Depth TESTED (a house in front hides it) but not written (two overlapping
+	 * glows add up, and they do not hide each other); the colour is added with the texture alpha * opacity. */
+	const bool additive = (r.flags & 2) != 0;
+	BlendType prevBlendMode = glState.blendMode.get();
+	if (additive)
+	{
+		glState.blendMode.set(BlendAddition);
+		glState.blend.set(true);
+		gl.DepthMask(GL_FALSE);
+	}
 
 	for (size_t i = 0; i < p->mats.size(); ++i)
 	{
@@ -1119,6 +1131,13 @@ void Model::draw(const RenderParams &r)
 
 	if (depthEqual)
 		gl.DepthFunc(GL_LESS);
+
+	if (additive)
+	{
+		gl.DepthMask(GL_TRUE);
+		glState.blend.set(false);
+		glState.blendMode.set(prevBlendMode);
+	}
 
 	GLMeta::vaoUnbind(p->vao);
 }
