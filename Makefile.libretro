@@ -93,7 +93,7 @@ else ifeq ($(platform),android-x86_64)
     MKXPZ_LTO_MODE = thin
 else ifeq ($(platform),webos)
     MKXPZ_SYSTEM = linux
-    MKXPZ_NEON = true
+    MKXPZ_ARM_NEON = true
     MKXPZ_CPU_FAMILY = arm
     MKXPZ_CPU = generic-armv7-a+neon
     MKXPZ_ENDIAN = little
@@ -191,8 +191,8 @@ ifeq ($(MKXPZ_LTO_MODE),)
     MKXPZ_LTO_MODE = default
 endif
 
-ifeq ($(MKXPZ_NEON),)
-    MKXPZ_NEON = false
+ifeq ($(MKXPZ_ARM_NEON),)
+    MKXPZ_ARM_NEON = false
 endif
 
 ifeq ($(MKXPZ_SYSTEM),windows)
@@ -236,7 +236,7 @@ else
 endif
 
 $(MKXPZ_BUILD_DIR)/build.ninja: $(MKXPZ_CROSS_FILE)
-	CFLAGS= CXXFLAGS= OBJCFLAGS= OBJCXXFLAGS= LDFLAGS= CC= CXX= OBJC= OBJCXX= LD= AR= AS= NM= OBJCOPY= OBJDUMP= RANLIB= STRIP= STRINGS= CLICOLOR_FORCE=1 meson setup $(MKXPZ_BUILD_DIR) --cross-file $(MKXPZ_CROSS_FILE) -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=false -Db_lto=$(MKXPZ_LTO) -Db_lto_mode=$(MKXPZ_LTO_MODE) -Dneon=$(MKXPZ_NEON)
+	CFLAGS= CXXFLAGS= OBJCFLAGS= OBJCXXFLAGS= LDFLAGS= CC= CXX= OBJC= OBJCXX= LD= AR= AS= NM= OBJCOPY= OBJDUMP= RANLIB= STRIP= STRINGS= CLICOLOR_FORCE=1 meson setup $(MKXPZ_BUILD_DIR) --cross-file $(MKXPZ_CROSS_FILE) -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=false -Db_lto=$(MKXPZ_LTO) -Db_lto_mode=$(MKXPZ_LTO_MODE) -Darm_neon=$(MKXPZ_ARM_NEON)
 
 $(MKXPZ_CROSS_FILE):
 	echo "[binaries]" > $(MKXPZ_CROSS_FILE)
