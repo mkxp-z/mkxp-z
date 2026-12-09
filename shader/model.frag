@@ -6,6 +6,7 @@ uniform float useTexture;  // 1.0 = sample texture, 0.0 = flat color
 
 uniform vec4 tone;         // RGSS tone: rgb offset (-1..1), w = gray (0..1). (0,0,0,0) = none
 uniform float opacity;     // 1.0 = opaque; lower = screen-door dither (no blending, order independent)
+uniform float alphaMode;   // 0 = cutout at 0.5; 1 = opaque texels only; 2 = translucent texels only (output alpha, blended)
 uniform float additive;    // 1.0 = additive light sprite: output (rgb, alpha * opacity) for GL additive blending
 
 uniform vec4 camA;         // same as the vertex shader: sin(pitch), cos(pitch), focal, camera height
@@ -45,10 +46,29 @@ void main()
 		return;
 	}
 
-	if (frag.a < 0.5)
-		discard;
+	// material alpha (MTL d / glTF base colour alpha) also scales a textured material
+	if (useTexture > 0.5)
+		frag.a *= matColor.a;
 
-	if (opacity < 0.999 && dither4(gl_FragCoord.xy) >= opacity)
+	bool blendOut = false;
+	if (alphaMode < 0.5)
+	{
+		if (frag.a < 0.5)
+			discard;
+	}
+	else if (alphaMode < 1.5)
+	{
+		if (frag.a < 0.95)
+			discard;
+	}
+	else
+	{
+		if (frag.a >= 0.95 || frag.a < 0.02)
+			discard;
+		blendOut = true;
+	}
+
+	if (!blendOut && opacity < 0.999 && dither4(gl_FragCoord.xy) >= opacity)
 		discard;
 
 	// same order as the Sprite shader: gray first, then the tone offset
@@ -111,5 +131,5 @@ void main()
 	}
 	rgb += lit * (0.35 + 0.65 * frag.rgb);
 
-	gl_FragColor = vec4(rgb, 1.0);
+	gl_FragColor = vec4(rgb, blendOut ? frag.a * opacity : 1.0);
 }

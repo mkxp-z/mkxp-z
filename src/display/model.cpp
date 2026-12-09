@@ -60,9 +60,14 @@ struct ModelMaterial
 	float uv[4];   /* offset u, offset v, scale u, scale v */
 	bool visible;
 	bool depthOnly;   /* writes depth but no color (invisible occluder) */
+	/* translucency cache: -1 = unknown. Computed from the material alpha and a sample of the texture alpha. */
+	int translucent;
+	Bitmap *scannedTex;
+	float scannedAlpha;
 
 	ModelMaterial()
-	    : firstIndex(0), indexCount(0), texture(0), visible(true), depthOnly(false)
+	    : firstIndex(0), indexCount(0), texture(0), visible(true), depthOnly(false),
+	      translucent(-1), scannedTex(0), scannedAlpha(1.f)
 	{
 		uv[0] = uv[1] = 0.f;
 		uv[2] = uv[3] = 1.f;
@@ -696,6 +701,7 @@ void Model::setTexture(const char *material, Bitmap *bitmap)
 		bitmap->ensureNonMega();
 
 	m->texture = bitmap;
+	m->translucent = -1;
 }
 
 void Model::setColor(const char *material, float r, float g, float b, float a)
@@ -704,6 +710,7 @@ void Model::setColor(const char *material, float r, float g, float b, float a)
 
 	ModelMaterial *m = p->find(material);
 	m->color[0] = r; m->color[1] = g; m->color[2] = b; m->color[3] = a;
+	m->translucent = -1;
 }
 
 void Model::setUV(const char *material, float ox, float oy, float sx, float sy)
@@ -1055,6 +1062,66 @@ static inline float clampf(float v, float lo, float hi)
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
+/* A material is "translucent" when its material alpha (MTL d / glTF base colour alpha) is below 1, or when a meaningful
+ * share of its (non empty) texels have an alpha strictly between empty and opaque (a soft shadow baked into a texture).
+ * Plain cutouts (alpha 0 or ~255, plus a few anti-aliased edge texels) stay on the normal opaque/cutout path. */
+static bool materialTranslucent(ModelMaterial &m)
+{
+	if (m.translucent >= 0)
+		return m.translucent != 0;
+
+	bool tr = false;
+
+	if (m.color[3] < 0.96f)
+		tr = true;
+	else if (m.texture && !m.texture->isDisposed())
+	{
+		try
+		{
+			const int w = m.texture->width();
+			const int h = m.texture->height();
+			const int stepX = w > 64 ? w / 64 : 1;
+			const int stepY = h > 64 ? h / 64 : 1;
+			int solid = 0, partial = 0;
+
+			for (int y = 0; y < h; y += stepY)
+				for (int x = 0; x < w; x += stepX)
+				{
+					const double a = m.texture->getPixel(x, y).getAlpha();
+					if (a < 8.0)
+						continue;
+					if (a > 242.0)
+						++solid;
+					else
+						++partial;
+				}
+
+			const int total = solid + partial;
+			tr = (partial >= 4 && total > 0 && partial * 25 >= total);   /* >= 4% of the visible texels */
+		}
+		catch (...)
+		{
+			tr = false;   /* animated bitmap and the like: keep the legacy cutout */
+		}
+	}
+
+	m.translucent = tr ? 1 : 0;
+	return tr;
+}
+
+bool Model::hasTranslucent()
+{
+	guardDisposed();
+
+	for (size_t i = 0; i < p->mats.size(); ++i)
+	{
+		ModelMaterial &m = p->mats[i];
+		if (m.visible && m.indexCount > 0 && !m.depthOnly && materialTranslucent(m))
+			return true;
+	}
+	return false;
+}
+
 void Model::draw(const RenderParams &r)
 {
 	guardDisposed();
@@ -1116,12 +1183,35 @@ void Model::draw(const RenderParams &r)
 		gl.DepthMask(GL_FALSE);
 	}
 
+	/* flags bit 2 (4): split pass 1, translucent materials draw only their opaque texels.
+	 * flags bit 3 (8): translucent pass, only translucent materials, only their non-opaque texels, alpha blended,
+	 * depth tested but not written. Neither: the legacy single pass (alpha cutout at 0.5). */
+	const bool splitOpaque = (r.flags & 4) != 0;
+	const bool translucentPass = (r.flags & 8) != 0;
+	if (translucentPass && !additive)
+	{
+		glState.blendMode.set(BlendNormal);
+		glState.blend.set(true);
+		gl.DepthMask(GL_FALSE);
+	}
+
 	for (size_t i = 0; i < p->mats.size(); ++i)
 	{
 		ModelMaterial &m = p->mats[i];
 
 		if (!m.visible || m.indexCount == 0)
 			continue;
+
+		int alphaMode = 0;
+		if (splitOpaque || translucentPass)
+		{
+			const bool tr = !m.depthOnly && materialTranslucent(m);
+			if (translucentPass && !tr)
+				continue;
+			if (tr)
+				alphaMode = translucentPass ? 2 : 1;
+		}
+		shader.setAlphaMode(alphaMode);
 
 		bool textured = m.texture && !m.texture->isDisposed();
 
@@ -1150,12 +1240,14 @@ void Model::draw(const RenderParams &r)
 	if (depthEqual)
 		gl.DepthFunc(GL_LESS);
 
-	if (additive)
+	if (additive || translucentPass)
 	{
 		gl.DepthMask(GL_TRUE);
 		glState.blend.set(false);
 		glState.blendMode.set(prevBlendMode);
 	}
+
+	shader.setAlphaMode(0);
 
 	GLMeta::vaoUnbind(p->vao);
 }

@@ -368,6 +368,8 @@ public:
 	void setUV(const float uv[4]);
 	/* tone = RGSS tone normalised (rgb -1..1, gray 0..1); opacity 0..1 */
 	void setEffects(const float tone[4], float opacity, bool additive);
+	/* 0 = legacy cutout (alpha < 0.5 discarded), 1 = opaque texels only (alpha >= 0.95), 2 = translucent texels only (blended) */
+	void setAlphaMode(int mode);
 	/* n point lights (n <= MAX_LIGHTS): pos = n * (x, y, z, radius), col = n * (r, g, b, unused) */
 	void setLights(int n, const float *pos, const float *col);
 	/* night grade: a = (tint rgb, amount), b = (floor, contrast, saturation, shadow lift); on = false switches it off for this draw */
@@ -378,7 +380,7 @@ public:
 private:
 	bool ready;
 	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_camYaw, u_matColor, u_useTexture, u_uvXf;
-	GLint u_tone, u_opacity, u_additive;
+	GLint u_tone, u_opacity, u_additive, u_alphaMode;
 	GLint u_lightP[8], u_lightC[8], u_lightN, u_gradeA, u_gradeB;
 };
 

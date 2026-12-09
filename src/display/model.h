@@ -90,6 +90,8 @@ public:
 	void setUV(const char *material, float ox, float oy, float sx, float sy);
 	/* Material that only writes the depth buffer (invisible occluder) */
 	void setDepthOnly(const char *material, bool depthOnly);
+	/* true if some visible material is translucent (material alpha < 1 or a soft-alpha texture); see flags 4 and 8 of draw */
+	bool hasTranslucent();
 
 	/* glTF extras. Animations are evaluated on the CPU: setPose() poses the
 	 * model (anim < 0 = rest pose) and the next render() shows it. */

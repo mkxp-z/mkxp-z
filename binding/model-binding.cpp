@@ -204,6 +204,21 @@ RB_METHOD(modelSetColor) {
   return self;
 }
 
+/* Model#translucent?: some visible material is translucent (material alpha < 1 or a soft-alpha texture). */
+RB_METHOD(modelTranslucent) {
+  RB_UNUSED_PARAM;
+  Model *m = getPrivateData<Model>(self);
+  bool r = false;
+  GFX_GUARD_EXC(r = m->hasTranslucent(););
+  return r ? Qtrue : Qfalse;
+}
+
+/* Model.scene_translucent?: Model#draw accepts flags bit 2 (split opaque pass) and bit 3 (blended translucent pass). */
+RB_METHOD(modelSceneTranslucent) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
 RB_METHOD(modelSetDepthOnly) {
   const char *name;
   bool flag = true;
@@ -598,6 +613,8 @@ void modelBindingInit() {
   _rb_define_method(klass, "set_visible", modelSetVisible);
   _rb_define_method(klass, "set_uv", modelSetUV);
   _rb_define_method(klass, "set_depth_only", modelSetDepthOnly);
+  _rb_define_method(klass, "translucent?", modelTranslucent);
+  rb_define_singleton_method(klass, "scene_translucent?", RUBY_METHOD_FUNC(modelSceneTranslucent), -1);
   _rb_define_method(klass, "render", modelRender);
   _rb_define_method(klass, "draw", modelDraw);
   rb_define_singleton_method(klass, "begin_scene", RUBY_METHOD_FUNC(modelBeginScene), -1);
