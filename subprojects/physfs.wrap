@@ -9,4 +9,5 @@ diff_files =
     physfs-0001-vfs.patch,
     physfs-allow-duplicates.patch,
     physfs-dir.patch,
+    physfs-mkxp-polyfill.patch,
     end-of-diff-files.patch
