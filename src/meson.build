@@ -795,8 +795,29 @@ global_dependencies += vorbis
 global_dependencies += vorbisfile
 
 if is_libretro
+    flac_flags = []
+    # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
+    #
+    # ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
+    # ../subprojects/flac/src/libFLAC/window.c:197:1: error: unrecognizable insn:
+    #   197 | }
+    #       | ^
+    # (insn 191 190 192 21 (set (reg:V4SF 443)
+    #         (mult:V4SF (reg:V4SF 443)
+    #             (reg:V4SF 444))) "../subprojects/flac/src/libFLAC/window.c":189:43 -1
+    #      (nil))
+    # during RTL pass: vregs
+    # ../subprojects/flac/src/libFLAC/window.c:197:1: internal compiler error: in extract_insn, at recog.c:2294
+    # Please submit a full bug report,
+    # with preprocessed source if appropriate.
+    # See <https://gcc.gnu.org/bugs/> for instructions.
+    if is_vitasdk
+        flac_flags += '-DFLAC__INTEGER_ONLY_LIBRARY'
+    endif
     flac_options = cmake.subproject_options()
     flac_options.add_cmake_defines(cmake_base_options + {
+        'CMAKE_C_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
         'BUILD_SHARED_LIBS': false,
         'BUILD_CXXLIBS': false,
         'BUILD_PROGRAMS': false,
