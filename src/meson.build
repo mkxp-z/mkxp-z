@@ -124,8 +124,12 @@ endif
 global_dependencies += libiconv
 
 if is_libretro
-    libidn_options = meson_base_options
-    global_dependencies += subproject('libidn', default_options: libidn_options).get_variable('libidn')
+    libidn = dependency('libidn', allow_fallback: false, required: get_option('libidn_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+    if not libidn.found()
+        libidn_options = meson_base_options
+        libidn = subproject('libidn', default_options: libidn_options).get_variable('libidn')
+    endif
+    global_dependencies += libidn
 
     global_dependencies += [
         subproject('boost_asio').get_variable('boost_asio'),
@@ -797,94 +801,106 @@ global_dependencies += vorbis
 global_dependencies += vorbisfile
 
 if is_libretro
-    flac_flags = []
-    # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
-    #
-    # ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
-    # ../subprojects/flac/src/libFLAC/window.c:197:1: error: unrecognizable insn:
-    #   197 | }
-    #       | ^
-    # (insn 191 190 192 21 (set (reg:V4SF 443)
-    #         (mult:V4SF (reg:V4SF 443)
-    #             (reg:V4SF 444))) "../subprojects/flac/src/libFLAC/window.c":189:43 -1
-    #      (nil))
-    # during RTL pass: vregs
-    # ../subprojects/flac/src/libFLAC/window.c:197:1: internal compiler error: in extract_insn, at recog.c:2294
-    # Please submit a full bug report,
-    # with preprocessed source if appropriate.
-    # See <https://gcc.gnu.org/bugs/> for instructions.
-    if is_vitasdk
-        flac_flags += '-DFLAC__INTEGER_ONLY_LIBRARY'
+    flac = dependency('flac', allow_fallback: false, required: get_option('flac_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+    if not flac.found()
+        flac_flags = []
+        # Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
+        #
+        # ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
+        # ../subprojects/flac/src/libFLAC/window.c:197:1: error: unrecognizable insn:
+        #   197 | }
+        #       | ^
+        # (insn 191 190 192 21 (set (reg:V4SF 443)
+        #         (mult:V4SF (reg:V4SF 443)
+        #             (reg:V4SF 444))) "../subprojects/flac/src/libFLAC/window.c":189:43 -1
+        #      (nil))
+        # during RTL pass: vregs
+        # ../subprojects/flac/src/libFLAC/window.c:197:1: internal compiler error: in extract_insn, at recog.c:2294
+        # Please submit a full bug report,
+        # with preprocessed source if appropriate.
+        # See <https://gcc.gnu.org/bugs/> for instructions.
+        if is_vitasdk
+            flac_flags += '-DFLAC__INTEGER_ONLY_LIBRARY'
+        endif
+        flac_options = cmake.subproject_options()
+        flac_options.add_cmake_defines(cmake_base_options + {
+            'CMAKE_C_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
+            'CMAKE_CXX_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
+            'BUILD_SHARED_LIBS': false,
+            'BUILD_CXXLIBS': false,
+            'BUILD_PROGRAMS': false,
+            'BUILD_EXAMPLES': false,
+            'BUILD_TESTING': false,
+            'BUILD_DOCS': false,
+            'BUILD_UTILS': false,
+            'ENABLE_MULTITHREADING': false,
+            'INSTALL_MANPAGES': false,
+            'WITH_OGG': false,
+            'WITH_FORTIFY_SOURCE': false,
+            'WITH_STACK_PROTECTOR': false,
+            'WITH_AVX': false, # AVX is only used by the encoder (which we don't use so we don't lose performance by disabling it), and enabling it causes compilation errors when targeting PlayStation 4
+        })
+        flac = cmake.subproject('flac', options: flac_options).dependency('FLAC')
+        meson.override_dependency('flac', flac, static: true)
     endif
-    flac_options = cmake.subproject_options()
-    flac_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, flac_flags, check: true).stdout().strip(),
-        'BUILD_SHARED_LIBS': false,
-        'BUILD_CXXLIBS': false,
-        'BUILD_PROGRAMS': false,
-        'BUILD_EXAMPLES': false,
-        'BUILD_TESTING': false,
-        'BUILD_DOCS': false,
-        'BUILD_UTILS': false,
-        'ENABLE_MULTITHREADING': false,
-        'INSTALL_MANPAGES': false,
-        'WITH_OGG': false,
-        'WITH_FORTIFY_SOURCE': false,
-        'WITH_STACK_PROTECTOR': false,
-        'WITH_AVX': false, # AVX is only used by the encoder (which we don't use so we don't lose performance by disabling it), and enabling it causes compilation errors when targeting PlayStation 4
-    })
-    flac = cmake.subproject('flac', options: flac_options).dependency('FLAC')
-    meson.override_dependency('flac', flac, static: true)
     global_dependencies += flac
 
-    opus_options = cmake.subproject_options()
-    opus_options.add_cmake_defines(cmake_base_options + {
-        'BUILD_SHARED_LIBS': false,
-        'OPUS_BUILD_SHARED_LIBRARY': false,
-        'OPUS_BUILD_TESTING': false,
-        'OPUS_CUSTOM_MODES': false,
-        'OPUS_BUILD_PROGRAMS': false,
-        'OPUS_DISABLE_INTRINSICS': true,
-        'OPUS_FLOAT_APPROX': false,
-        'OPUS_BUILD_FRAMEWORK': false,
-        'OPUS_STATIC_RUNTIME': false,
-        'OPUS_FORTIFY_SOURCE': false,
-        'OPUS_STACK_PROTECTOR': false,
-    })
-    opus = cmake.subproject('opus', options: opus_options).dependency('opus')
-    meson.override_dependency('opus', opus, static: true)
+    opus = dependency('opus', allow_fallback: false, required: get_option('opus_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+    if not opus.found()
+        opus_options = cmake.subproject_options()
+        opus_options.add_cmake_defines(cmake_base_options + {
+            'BUILD_SHARED_LIBS': false,
+            'OPUS_BUILD_SHARED_LIBRARY': false,
+            'OPUS_BUILD_TESTING': false,
+            'OPUS_CUSTOM_MODES': false,
+            'OPUS_BUILD_PROGRAMS': false,
+            'OPUS_DISABLE_INTRINSICS': true,
+            'OPUS_FLOAT_APPROX': false,
+            'OPUS_BUILD_FRAMEWORK': false,
+            'OPUS_STATIC_RUNTIME': false,
+            'OPUS_FORTIFY_SOURCE': false,
+            'OPUS_STACK_PROTECTOR': false,
+        })
+        opus = cmake.subproject('opus', options: opus_options).dependency('opus')
+        meson.override_dependency('opus', opus, static: true)
+    endif
     global_dependencies += opus
 
-    mpg123_options = cmake.subproject_options()
-    mpg123_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
-        'BUILD_SHARED_LIBS': false,
-        'BUILD_PROGRAMS': false,
-        'BUILD_LIBOUT123': false,
-        'CHECK_MODULES': false,
-        'FIFO': false,
-    })
-    mpg123 = cmake.subproject('mpg123', options: mpg123_options)
-    mpg123 = [
-        mpg123.dependency('libmpg123'),
-        mpg123.dependency('compat'),
-        declare_dependency(compile_args: [
-            '-D_FILE_OFFSET_BITS=64',
-            '-DMPG123_NO_LARGENAME',
-        ]),
-    ]
-    meson.override_dependency('libmpg123', declare_dependency(dependencies: mpg123), static: true)
+    mpg123 = dependency('libmpg123', allow_fallback: false, required: get_option('mpg123_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+    if not mpg123.found()
+        mpg123_options = cmake.subproject_options()
+        mpg123_options.add_cmake_defines(cmake_base_options + {
+            'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
+            'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
+            'BUILD_SHARED_LIBS': false,
+            'BUILD_PROGRAMS': false,
+            'BUILD_LIBOUT123': false,
+            'CHECK_MODULES': false,
+            'FIFO': false,
+        })
+        mpg123 = cmake.subproject('mpg123', options: mpg123_options)
+        mpg123 = [
+            mpg123.dependency('libmpg123'),
+            mpg123.dependency('compat'),
+            declare_dependency(compile_args: [
+                '-D_FILE_OFFSET_BITS=64',
+                '-DMPG123_NO_LARGENAME',
+            ]),
+        ]
+        meson.override_dependency('libmpg123', declare_dependency(dependencies: mpg123), static: true)
+    endif
     global_dependencies += mpg123
 
-    libsndfile_options = meson_base_options + {
-        'examples': false,
-        'programs': false,
-        'sndio': 'disabled',
-        'regtest': false,
-    }
-    libsndfile = subproject('libsndfile', default_options: libsndfile_options).get_variable('libsndfile_dep')
+    libsndfile = dependency('libsndfile', allow_fallback: false, required: get_option('libsndfile_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+    if not libsndfile.found()
+        libsndfile_options = meson_base_options + {
+            'examples': false,
+            'programs': false,
+            'sndio': 'disabled',
+            'regtest': false,
+        }
+        libsndfile = subproject('libsndfile', default_options: libsndfile_options).get_variable('libsndfile_dep')
+    endif
     global_dependencies += libsndfile
 else
     sdl2_sound = dependency('sdl2_sound', allow_fallback: false, required: get_option('sdl_sound_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
