@@ -1850,7 +1850,6 @@ jobs:
     steps:
       - name: Install dependencies
         run: |
-          brew uninstall -f --ignore-dependencies ccache cmake git meson
           brew install -q ccache cmake git meson
 
       - name: Checkout repository
