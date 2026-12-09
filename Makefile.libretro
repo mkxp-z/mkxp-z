@@ -32,10 +32,10 @@ else ifeq ($(platform),osx)
         MKXPZ_CPU = generic-armv8-a
         MKXPZ_ENDIAN = little
         # macOS 11 is the first version of macOS with support for 64-bit ARM
-        MKXPZ_CC = ['$(CC)', '--target=arm64-apple-macos11.0']
-        MKXPZ_CXX = ['$(CXX)', '--target=arm64-apple-macos11.0']
-        MKXPZ_OBJC = ['$(CC)', '--target=arm64-apple-macos11.0']
-        MKXPZ_OBJCXX = ['$(CXX)', '--target=arm64-apple-macos11.0']
+        MKXPZ_CC = ['xcrun', '--sdk', 'macosx', '$(CC)', '--target=arm64-apple-macos11.0']
+        MKXPZ_CXX = ['xcrun', '--sdk', 'macosx', '$(CXX)', '--target=arm64-apple-macos11.0']
+        MKXPZ_OBJC = ['xcrun', '--sdk', 'macosx', '$(CC)', '--target=arm64-apple-macos11.0']
+        MKXPZ_OBJCXX = ['xcrun', '--sdk', 'macosx', '$(CXX)', '--target=arm64-apple-macos11.0']
     else
         MKXPZ_CPU_FAMILY = x86_64
         MKXPZ_CPU = x86_64
@@ -105,10 +105,10 @@ else ifeq ($(platform),ios-arm64)
     MKXPZ_CPU = generic-armv8-a
     MKXPZ_ENDIAN = little
     # iOS 10 is the first version of iOS with support for 64-bit ARM
-    MKXPZ_CC = ['$(CC)', '--target=arm64-apple-ios10.0']
-    MKXPZ_CXX = ['$(CXX)', '--target=arm64-apple-ios10.0']
-    MKXPZ_OBJC = ['$(CC)', '--target=arm64-apple-ios10.0']
-    MKXPZ_OBJCXX = ['$(CXX)', '--target=arm64-apple-ios10.0']
+    MKXPZ_CC = ['xcrun', '--sdk', 'iphoneos', '$(CC)', '--target=arm64-apple-ios10.0']
+    MKXPZ_CXX = ['xcrun', '--sdk', 'iphoneos', '$(CXX)', '--target=arm64-apple-ios10.0']
+    MKXPZ_OBJC = ['xcrun', '--sdk', 'iphoneos', '$(CC)', '--target=arm64-apple-ios10.0']
+    MKXPZ_OBJCXX = ['xcrun', '--sdk', 'iphoneos', '$(CXX)', '--target=arm64-apple-ios10.0']
 else ifeq ($(platform),ios9)
     MKXPZ_SYSTEM = darwin
     MKXPZ_SUFFIX = ios
@@ -116,10 +116,10 @@ else ifeq ($(platform),ios9)
     MKXPZ_CPU = generic-armv7-a
     MKXPZ_ENDIAN = little
     # iOS 9 is the first version of iOS with support for thread-local storage, which we currently need
-    MKXPZ_CC = ['$(CC)', '--target=armv7-apple-ios9.0']
-    MKXPZ_CXX = ['$(CXX)', '--target=armv7-apple-ios9.0']
-    MKXPZ_OBJC = ['$(CC)', '--target=armv7-apple-ios9.0']
-    MKXPZ_OBJCXX = ['$(CXX)', '--target=armv7-apple-ios9.0']
+    MKXPZ_CC = ['xcrun', '--sdk', 'iphoneos', '$(CC)', '--target=armv7-apple-ios9.0']
+    MKXPZ_CXX = ['xcrun', '--sdk', 'iphoneos', '$(CXX)', '--target=armv7-apple-ios9.0']
+    MKXPZ_OBJC = ['xcrun', '--sdk', 'iphoneos', '$(CC)', '--target=armv7-apple-ios9.0']
+    MKXPZ_OBJCXX = ['xcrun', '--sdk', 'iphoneos', '$(CXX)', '--target=armv7-apple-ios9.0']
     # The build times out with full LTO
     MKXPZ_LTO_MODE = thin
 else ifeq ($(platform),tvos-arm64)
@@ -129,10 +129,10 @@ else ifeq ($(platform),tvos-arm64)
     MKXPZ_CPU = generic-armv8-a
     MKXPZ_ENDIAN = little
     # tvOS 9 is the first version of tvOS with support for installing apps
-    MKXPZ_CC = ['$(CC)', '--target=arm64-apple-tvos9.0']
-    MKXPZ_CXX = ['$(CXX)', '--target=arm64-apple-tvos9.0']
-    MKXPZ_OBJC = ['$(CC)', '--target=arm64-apple-tvos9.0']
-    MKXPZ_OBJCXX = ['$(CXX)', '--target=arm64-apple-tvos9.0']
+    MKXPZ_CC = ['xcrun', '--sdk', 'appletvos', '$(CC)', '--target=arm64-apple-tvos9.0']
+    MKXPZ_CXX = ['xcrun', '--sdk', 'appletvos', '$(CXX)', '--target=arm64-apple-tvos9.0']
+    MKXPZ_OBJC = ['xcrun', '--sdk', 'appletvos', '$(CC)', '--target=arm64-apple-tvos9.0']
+    MKXPZ_OBJCXX = ['xcrun', '--sdk', 'appletvos', '$(CXX)', '--target=arm64-apple-tvos9.0']
 else ifeq ($(platform),orbis)
     MKXPZ_SYSTEM = none
     MKXPZ_SUFFIX = orbis
