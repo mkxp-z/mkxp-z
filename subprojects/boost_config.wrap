@@ -1,5 +1,8 @@
-[wrap-git]
-url = https://github.com/boostorg/config
-revision = boost-1.90.0
-depth = 1
+[wrap-file]
+source_url = https://github.com/boostorg/config/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = config-boost-1.90.0.tar.gz
+source_hash = 1390bd79fbf270e40cfe5ac6b899f4a9c4e47139b6e17b4c1f7f78822adaa9fc
+directory = config-boost-1.90.0
 patch_directory = boost_config
+diff_files =
+    end-of-diff-files.patch

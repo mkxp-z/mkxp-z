@@ -111,7 +111,7 @@ endif
 global_dependencies += gl
 
 libretro_common = subproject('libretro-common').get_variable('libretro_common')
-libretro_common_includes = ['-I' + meson.project_source_root() / 'subprojects' / 'libretro-common' / 'include']
+libretro_common_includes = ['-I' + meson.project_source_root() / 'subprojects' / ('libretro-common-' + libretro_common.version()) / 'include']
 global_dependencies += libretro_common
 
 libiconv = dependency('iconv', allow_fallback: false, required: get_option('iconv_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
@@ -856,8 +856,8 @@ if is_libretro
 
     mpg123_options = cmake.subproject_options()
     mpg123_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', check: true).stdout().strip(),
+        'CMAKE_C_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, '-D_FILE_OFFSET_BITS=64', '-DMPG123_NO_LARGENAME', '-DNO_CATCHSIGNAL', '-Wno-macro-redefined', libretro_common_includes, check: true).stdout().strip(),
         'BUILD_SHARED_LIBS': false,
         'BUILD_PROGRAMS': false,
         'BUILD_LIBOUT123': false,

@@ -1,6 +1,9 @@
-[wrap-git]
-url = https://github.com/nmcclatchey/Priority-Deque
-revision = 7475dacb65d112a4de7e5c24fe32cfffc2264fa9
-depth = 1
+[wrap-file]
+source_url = https://github.com/nmcclatchey/Priority-Deque/archive/7475dacb65d112a4de7e5c24fe32cfffc2264fa9.tar.gz
+source_filename = Priority-Deque-7475dacb65d112a4de7e5c24fe32cfffc2264fa9.tar.gz
+source_hash = 3bef3ef62609970b8d1f65b44cb08326309bea080f373d7b2d0ac0b7cec5bae5
+directory = Priority-Deque-7475dacb65d112a4de7e5c24fe32cfffc2264fa9
 patch_directory = priority-deque
-diff_files = priority-deque-no-exceptions.patch
+diff_files =
+    priority-deque-no-exceptions.patch,
+    end-of-diff-files.patch

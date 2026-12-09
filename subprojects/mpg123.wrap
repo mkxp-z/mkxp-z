@@ -1,8 +1,9 @@
-[wrap-git]
-url = https://github.com/madebr/mpg123
-# v1.33.3
-revision = fe143d4e9c885ec34596c561481dff96357fd797
-depth = 1
+[wrap-file]
+source_url = https://sourceforge.net/projects/mpg123/files/mpg123/1.33.3/mpg123-1.33.3.tar.bz2/download
+source_fallback_url = https://mirrors.ocf.berkeley.edu/ubuntu/pool/main/m/mpg123/mpg123_1.33.3.orig.tar.bz2
+source_filename = mpg123-1.33.3.tar.bz2
+source_hash = 6a0c6472dd156e213c2068f40115ebbb73978c2d873e66bae2a250e2d2198d26
+directory = mpg123-1.33.3
 patch_directory = mpg123
 method = cmake
 diff_files =
