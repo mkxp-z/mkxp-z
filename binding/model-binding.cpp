@@ -490,6 +490,13 @@ RB_METHOD(modelSceneLights) {
   return Qtrue;
 }
 
+/* Model.scene_additive?: Model#draw accepts flags bit 1 (additive light sprite, depth tested, no depth write) and the
+ * point lights are face-aware (N.L). */
+RB_METHOD(modelSceneAdditive) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
 /* Model.set_lights(lights): lights = Array of up to 8 Arrays [x, y, z, radius, r, g, b]; position in the same space as
  * the model origin of Model#draw (x east, y up, z south; map px), radius in px, colour r/g/b 0..1 already multiplied by
  * the intensity. [] clears. Applies to every following draw until it is called again. */
@@ -556,6 +563,7 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "scene_aborts", RUBY_METHOD_FUNC(modelSceneAborts), -1);
   rb_define_singleton_method(klass, "scene_effects?", RUBY_METHOD_FUNC(modelSceneEffects), -1);
   rb_define_singleton_method(klass, "scene_lights?", RUBY_METHOD_FUNC(modelSceneLights), -1);
+  rb_define_singleton_method(klass, "scene_additive?", RUBY_METHOD_FUNC(modelSceneAdditive), -1);
   rb_define_singleton_method(klass, "set_lights", RUBY_METHOD_FUNC(modelSetLights), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);
