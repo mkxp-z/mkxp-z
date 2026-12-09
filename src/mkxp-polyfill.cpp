@@ -92,7 +92,7 @@ void std::mutex::unlock() noexcept {
     MKXPZ_FORCED_ASSERT(!mkxp_mutex_unlock(&inner));
 }
 
-void std::mutex::native_handle_type std::mutex::native_handle() noexcept {
+std::mutex::native_handle_type std::mutex::native_handle() noexcept {
     return &inner;
 }
 #  endif
@@ -114,7 +114,7 @@ void std::recursive_mutex::unlock() noexcept {
     MKXPZ_FORCED_ASSERT(!mkxp_mutex_unlock(&inner));
 }
 
-void std::recursive_mutex::native_handle_type std::recursive_mutex::native_handle() noexcept {
+std::recursive_mutex::native_handle_type std::recursive_mutex::native_handle() noexcept {
     return &inner;
 }
 #  endif
