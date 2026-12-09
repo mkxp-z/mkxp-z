@@ -937,6 +937,22 @@ void Model::setSceneLights(int n, const float *pos, const float *col)
 	}
 }
 
+struct SceneGrade
+{
+	float a[4];
+	float b[4];
+
+	SceneGrade() { a[0] = a[1] = a[2] = 1.f; a[3] = 0.f; b[0] = 0.f; b[1] = b[2] = 1.f; b[3] = 0.f; }
+};
+
+static SceneGrade sceneGrade;
+
+void Model::setSceneGrade(const float a[4], const float b[4])
+{
+	memcpy(sceneGrade.a, a, sizeof(float) * 4);
+	memcpy(sceneGrade.b, b, sizeof(float) * 4);
+}
+
 /* Undoes what beginScene() pushed. Shared by endScene() and abortScene() so
  * the two can never drift apart. */
 static void popSceneGLState()
@@ -1070,6 +1086,8 @@ void Model::draw(const RenderParams &r)
 		                         clampf(r.toneGray / 255.f, 0.f, 1.f) };
 		shader.setEffects(toneN, clampf(r.opacity, 0.f, 1.f), (r.flags & 2) != 0);
 		shader.setLights(sceneLights.n, sceneLights.pos, sceneLights.col);
+		/* no grading on glow (bit 0) or additive light sprites (bit 1): they must stay bright */
+		shader.setGrade(sceneGrade.a, sceneGrade.b, (r.flags & 3) == 0);
 	}
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
 

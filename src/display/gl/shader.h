@@ -370,6 +370,8 @@ public:
 	void setEffects(const float tone[4], float opacity, bool additive);
 	/* n point lights (n <= MAX_LIGHTS): pos = n * (x, y, z, radius), col = n * (r, g, b, unused) */
 	void setLights(int n, const float *pos, const float *col);
+	/* night grade: a = (tint rgb, amount), b = (floor, contrast, saturation, shadow lift); on = false switches it off for this draw */
+	void setGrade(const float a[4], const float b[4], bool on);
 
 	enum { MAX_LIGHTS = 8 };
 
@@ -377,7 +379,7 @@ private:
 	bool ready;
 	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_camYaw, u_matColor, u_useTexture, u_uvXf;
 	GLint u_tone, u_opacity, u_additive;
-	GLint u_lightP[8], u_lightC[8], u_lightN;
+	GLint u_lightP[8], u_lightC[8], u_lightN, u_gradeA, u_gradeB;
 };
 
 /* Global object containing all available shaders */

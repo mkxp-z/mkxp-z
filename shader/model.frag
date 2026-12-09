@@ -12,8 +12,11 @@ uniform vec4 camA;         // same as the vertex shader: sin(pitch), cos(pitch),
 uniform vec2 camYaw;       // sin, cos of the camera yaw (0, 1 = none)
 
 uniform vec4 lightP[8];    // point lights: xyz = position (same space as the model origin), w = radius (px)
-uniform vec4 lightC[8];    // rgb = colour * intensity (0..1), w unused
+uniform vec4 lightC[8];    // rgb = colour * intensity (0..1), w = steps + soft: floor(w) = number of falloff levels (0 = smooth gradient), fract(w) = softness of the steps (0..0.99)
 uniform float lightN;      // number of lights in use (0 = none)
+
+uniform vec4 gradeA;       // night grade: rgb = ambient tint (multiplies), w = amount 0..1 (0 = off)
+uniform vec4 gradeB;       // x = visibility floor (fraction of albedo*tint), y = contrast, z = saturation, w = shadow lift
 
 varying vec2 v_texCoord;
 varying vec3 v_world;
@@ -52,6 +55,22 @@ void main()
 	float luma = dot(frag.rgb, lumaF);
 	vec3 rgb = mix(frag.rgb, vec3(luma), tone.w) + tone.rgb;
 
+	// Ambient + colour grading (night look). Applied before the lights, so the warm light colours are not graded.
+	// The floor keeps unlit areas readable (a fraction of the texture colour, tinted), the shadow lift fills the darkest
+	// parts with the ambient tint instead of letting them go flat black.
+	if (gradeA.w > 0.001)
+	{
+		float am = gradeA.w;
+		vec3 g = rgb * mix(vec3(1.0), gradeA.rgb, am);
+		g = max(g, frag.rgb * gradeA.rgb * (gradeB.x * am));
+		float gl = dot(g, lumaF);
+		g = mix(vec3(gl), g, mix(1.0, gradeB.z, am));
+		g = (g - 0.4) * mix(1.0, gradeB.y, am) + 0.4;
+		float sh = 1.0 - clamp(gl * 2.0, 0.0, 1.0);
+		g += gradeA.rgb * (gradeB.w * am * sh * sh * 0.5);
+		rgb = max(g, vec3(0.0));
+	}
+
 	// Point lights, added AFTER the tone (a light is not darkened by the night). Smooth falloff over the radius, in
 	// 3D, so ground, walls, trees and characters near a lamp are all lit and a wall does not "leak" light onto
 	// things that are far from it in space. Modulated by the albedo so dark textures stay darker than light ones.
@@ -72,7 +91,18 @@ void main()
 			vec3 toL = lightP[i].xyz - v_world;
 			float dist = length(toL);
 			float a = clamp(1.0 - dist / lightP[i].w, 0.0, 1.0);
-			a = a * a * (3.0 - 2.0 * a);
+			float steps = floor(lightC[i].w);
+			if (steps > 0.5)
+			{
+				// stepped falloff (HGSS / BW look): quantised in `steps` levels, the transition between two levels is
+				// softened over a band of width `soft` so the rings do not look like hard geometric stripes
+				float q = a * steps;
+				float lv = floor(q);
+				float w = max(fract(lightC[i].w) * 0.5, 0.001);
+				a = (lv + smoothstep(0.5 - w, 0.5 + w, q - lv)) / steps;
+			}
+			else
+				a = a * a * (3.0 - 2.0 * a);
 			// facing: a surface turned away from the lamp (the front of a house with the lamp behind it) gets no light;
 			// a little wrap keeps a ground-level lamp lighting the floor around it
 			float facing = clamp(dot(N, toL / max(dist, 0.001)) * 0.8 + 0.3, 0.0, 1.0);

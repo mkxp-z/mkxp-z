@@ -795,7 +795,7 @@ ModelShader::ModelShader()
     : ready(false),
       u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
       u_matColor(-1), u_useTexture(-1), u_uvXf(-1),
-      u_tone(-1), u_opacity(-1), u_additive(-1), u_lightN(-1)
+      u_tone(-1), u_opacity(-1), u_additive(-1), u_lightN(-1), u_gradeA(-1), u_gradeB(-1)
 {
 	for (int i = 0; i < 8; ++i)
 		u_lightP[i] = u_lightC[i] = -1;
@@ -823,6 +823,8 @@ void ModelShader::ensureInit()
 	GET_U(opacity);
 	GET_U(additive);
 	GET_U(lightN);
+	GET_U(gradeA);
+	GET_U(gradeB);
 	for (int i = 0; i < 8; ++i)
 	{
 		char nm[24];
@@ -873,6 +875,12 @@ void ModelShader::setLights(int n, const float *pos, const float *col)
 		gl.Uniform4f(u_lightP[i], pos[i*4], pos[i*4+1], pos[i*4+2], pos[i*4+3]);
 		gl.Uniform4f(u_lightC[i], col[i*4], col[i*4+1], col[i*4+2], col[i*4+3]);
 	}
+}
+
+void ModelShader::setGrade(const float a[4], const float b[4], bool on)
+{
+	gl.Uniform4f(u_gradeA, a[0], a[1], a[2], on ? a[3] : 0.f);
+	gl.Uniform4f(u_gradeB, b[0], b[1], b[2], b[3]);
 }
 
 void ModelShader::setEffects(const float tone[4], float opacity, bool additive)

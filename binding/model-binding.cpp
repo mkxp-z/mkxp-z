@@ -31,6 +31,7 @@
 ** (at your option) any later version.
 */
 
+#include <cmath>
 #include "binding-types.h"
 #include "binding-util.h"
 #include "disposable-binding.h"
@@ -497,9 +498,40 @@ RB_METHOD(modelSceneAdditive) {
   return Qtrue;
 }
 
-/* Model.set_lights(lights): lights = Array of up to 8 Arrays [x, y, z, radius, r, g, b]; position in the same space as
+/* Model.scene_grade?: Model.set_grade and stepped light falloff (light entries 8 and 9) exist. */
+RB_METHOD(modelSceneGrade) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
+/* Model.set_grade([tr, tg, tb, amount, floor, contrast, saturation, shadow]): night ambient/grade applied to every
+ * following draw (not to glow / additive light sprites). tint 0..1 multiplies the colour, amount 0..1 scales the whole
+ * grade (0 = off), floor = visibility floor (fraction of the tinted texture colour), contrast (1 = none) around 0.4,
+ * saturation (1 = none), shadow = lift of the darkest areas with the tint. [] switches it off. */
+RB_METHOD(modelSetGrade) {
+  RB_UNUSED_PARAM;
+  VALUE arr;
+  rb_get_args(argc, argv, "o", &arr RB_ARG_END);
+  Check_Type(arr, T_ARRAY);
+  float a[4] = { 1.f, 1.f, 1.f, 0.f };
+  float b[4] = { 0.f, 1.f, 1.f, 0.f };
+  if (RARRAY_LEN(arr) >= 8)
+  {
+    for (int k = 0; k < 4; ++k)
+      a[k] = (float) NUM2DBL(rb_ary_entry(arr, k));
+    for (int k = 0; k < 4; ++k)
+      b[k] = (float) NUM2DBL(rb_ary_entry(arr, 4 + k));
+  }
+  else if (RARRAY_LEN(arr) != 0)
+    rb_raise(rb_eArgError, "Model.set_grade: needs [tr, tg, tb, amount, floor, contrast, saturation, shadow] or []");
+  Model::setSceneGrade(a, b);
+  return Qnil;
+}
+
+/* Model.set_lights(lights): lights = Array of up to 8 Arrays [x, y, z, radius, r, g, b, steps, soft]; position in the same space as
  * the model origin of Model#draw (x east, y up, z south; map px), radius in px, colour r/g/b 0..1 already multiplied by
- * the intensity. [] clears. Applies to every following draw until it is called again. */
+ * the intensity; optional steps (0..8 falloff levels, 0 = smooth gradient) and soft (0..0.99, softness of the level
+ * transitions; default 0.35). [] clears. Applies to every following draw until it is called again. */
 RB_METHOD(modelSetLights) {
   RB_UNUSED_PARAM;
   VALUE arr;
@@ -520,7 +552,19 @@ RB_METHOD(modelSetLights) {
       pos[i * 4 + k] = (float) NUM2DBL(rb_ary_entry(l, k));
     for (int k = 0; k < 3; ++k)
       col[i * 4 + k] = (float) NUM2DBL(rb_ary_entry(l, 4 + k));
-    col[i * 4 + 3] = 0.f;
+    {
+      float steps = 0.f, soft = 0.35f;
+      if (RARRAY_LEN(l) >= 8)
+        steps = (float) NUM2DBL(rb_ary_entry(l, 7));
+      if (RARRAY_LEN(l) >= 9)
+        soft = (float) NUM2DBL(rb_ary_entry(l, 8));
+      steps = floorf(steps + 0.5f);
+      if (steps < 0.f) steps = 0.f;
+      if (steps > 8.f) steps = 8.f;
+      if (soft < 0.f) soft = 0.f;
+      if (soft > 0.99f) soft = 0.99f;
+      col[i * 4 + 3] = steps + soft;
+    }
     if (pos[i * 4 + 3] < 1.f)
       pos[i * 4 + 3] = 1.f;   /* radius 0 would divide by zero in the shader */
   }
@@ -564,6 +608,8 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "scene_effects?", RUBY_METHOD_FUNC(modelSceneEffects), -1);
   rb_define_singleton_method(klass, "scene_lights?", RUBY_METHOD_FUNC(modelSceneLights), -1);
   rb_define_singleton_method(klass, "scene_additive?", RUBY_METHOD_FUNC(modelSceneAdditive), -1);
+  rb_define_singleton_method(klass, "scene_grade?", RUBY_METHOD_FUNC(modelSceneGrade), -1);
+  rb_define_singleton_method(klass, "set_grade", RUBY_METHOD_FUNC(modelSetGrade), -1);
   rb_define_singleton_method(klass, "set_lights", RUBY_METHOD_FUNC(modelSetLights), -1);
   _rb_define_method(klass, "gltf?", modelIsGltf);
   _rb_define_method(klass, "animations", modelAnimations);

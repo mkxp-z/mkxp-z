@@ -118,6 +118,8 @@ public:
 	 * pos = (x, y, z, radius) in the same space as RenderParams::pos*, and
 	 * col = (r, g, b, 0) with the intensity already multiplied in. n = 0 clears. */
 	static void setSceneLights(int n, const float *pos, const float *col);
+	/* night grade: a = (tint rgb, amount), b = (floor, contrast, saturation, shadow lift); amount 0 = off */
+	static void setSceneGrade(const float a[4], const float b[4]);
 
 	static void beginScene(Bitmap &target);
 	static void endScene();
