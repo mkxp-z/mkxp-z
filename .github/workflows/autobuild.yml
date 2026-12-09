@@ -1880,10 +1880,10 @@ jobs:
         run: |
           sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
             [binaries]
-            c = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--target=${{ matrix.arch_llvm }}']
-            cpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--target=${{ matrix.arch_llvm }}']
-            objc = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--target=${{ matrix.arch_llvm }}']
-            objcpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--target=${{ matrix.arch_llvm }}']
+            c = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objc = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objcpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
             ar = 'ar'
             cmake = 'cmake'
             [host_machine]
