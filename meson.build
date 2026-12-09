@@ -95,7 +95,10 @@ mkxp_polyfill_config.set('MKXPZ_RETRO', is_libretro)
 
 if is_emscripten
     if get_option('emscripten_threaded')
-        global_args += '-pthread'
+        add_global_arguments(meson.get_compiler('c').first_supported_argument('-pthread'), language: 'c')
+        extra_base_cflags += meson.get_compiler('c').first_supported_argument('-pthread')
+        add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-pthread'), language: 'cpp')
+        extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-pthread')
     else
         have_any_mutex = false
         have_any_thread = false
