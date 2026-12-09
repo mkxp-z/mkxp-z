@@ -2,7 +2,7 @@
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -135,9 +135,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
+@@ -138,9 +138,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
  # Compile with position independent code if the user requested a shared lib, i.e. no PIC if static requested.
  # This is cmakes default behavior, but here it's explicitly required due to the use of libfluidsynth-OBJ as object library,
  # which would otherwise always be compiled without PIC.
@@ -17,7 +17,7 @@
  # no visibility support on OS2
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -251,7 +251,7 @@ if ( WIN32 )
+@@ -255,7 +255,7 @@ if ( WIN32 )
      configure_file(${FluidSynth_SOURCE_DIR}/cmake_admin/VersionResource.rc.in ${VersionFilesOutputVariable} @ONLY)
  endif ( WIN32 )
  
@@ -26,7 +26,7 @@
      ${config_SOURCES}
      ${fluid_alsa_SOURCES}
      ${fluid_aufile_SOURCES}
-@@ -282,8 +282,8 @@ add_library ( libfluidsynth-OBJ OBJECT
+@@ -286,8 +286,8 @@ add_library ( libfluidsynth-OBJ OBJECT
      ${public_main_HEADER}
      ${VersionFilesOutputVariable}
  )
@@ -37,7 +37,7 @@
      ${FluidSynth_BINARY_DIR}
      ${FluidSynth_BINARY_DIR}/include
      ${FluidSynth_SOURCE_DIR}/src
-@@ -299,7 +299,7 @@ target_include_directories ( libfluidsynth-OBJ PRIVATE
+@@ -303,7 +303,7 @@ target_include_directories ( libfluidsynth-OBJ PRIVATE
  )
  
  if ( LIBFLUID_CPPFLAGS )
@@ -46,7 +46,7 @@
      PROPERTIES COMPILE_FLAGS ${LIBFLUID_CPPFLAGS} )
  endif ( LIBFLUID_CPPFLAGS )
  
-@@ -315,12 +315,12 @@ endif ( MACOSX_FRAMEWORK )
+@@ -319,12 +319,12 @@ endif ( MACOSX_FRAMEWORK )
  # static library instead, set the option BUILD_SHARED_LIBS to FALSE.
  # Further note: The headers must be explicitly added here to have CMake install
  # them correctly in case of MACOSX_FRAMEWORK
@@ -65,7 +65,7 @@
  
  if ( MACOSX_FRAMEWORK )
      set_source_files_properties ( ${public_HEADERS}
-@@ -379,7 +379,7 @@ endif ( MACOSX_FRAMEWORK )
+@@ -386,7 +386,7 @@ endif ( MACOSX_FRAMEWORK )
  # See https://cmake.org/cmake/help/latest/command/target_link_libraries.html#linking-object-libraries
  # Object Libraries may "link" to other libraries to get usage requirements,
  # but since they do not have a link step nothing is done with their object files.
@@ -74,7 +74,7 @@
      ${DART_LIBS}
      ${KAI_LIBS}
      ${COREAUDIO_LIBS}
-@@ -464,12 +464,12 @@ endif ( OPENSLES_SUPPORT )
+@@ -471,12 +471,12 @@ endif ( OPENSLES_SUPPORT )
  
  # This doesn't install any object file at all!
  # it is only a trick for exporting targets
