@@ -1,6 +1,6 @@
 [binaries]
-c = ['/usr/local/orbisdev/bin/clang', '-isystem/usr/local/orbisdev/usr/include']
-cpp = ['/usr/local/orbisdev/bin/clang++', '-isystem/usr/local/orbisdev/usr/include/c++/v1', '-isystem/usr/local/orbisdev/usr/include']
+c = ['ccache', '/usr/local/orbisdev/bin/clang', '-isystem/usr/local/orbisdev/usr/include']
+cpp = ['ccache', '/usr/local/orbisdev/bin/clang++', '-isystem/usr/local/orbisdev/usr/include/c++/v1', '-isystem/usr/local/orbisdev/usr/include']
 ar = '/usr/local/orbisdev/bin/orbis-ar'
 cmake = 'cmake'
 

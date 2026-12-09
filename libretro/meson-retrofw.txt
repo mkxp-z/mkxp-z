@@ -1,6 +1,6 @@
 [binaries]
-c = '/opt/retrofw-toolchain/usr/bin/mipsel-linux-gcc'
-cpp = '/opt/retrofw-toolchain/usr/bin/mipsel-linux-g++'
+c = ['ccache', '/opt/retrofw-toolchain/usr/bin/mipsel-linux-gcc']
+cpp = ['ccache', '/opt/retrofw-toolchain/usr/bin/mipsel-linux-g++']
 ar = 'ar'
 cmake = 'cmake'
 

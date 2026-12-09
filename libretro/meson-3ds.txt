@@ -1,6 +1,6 @@
 [binaries]
-c = '/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc'
-cpp = '/opt/devkitpro/devkitARM/bin/arm-none-eabi-g++'
+c = ['ccache', '/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc']
+cpp = ['ccache', '/opt/devkitpro/devkitARM/bin/arm-none-eabi-g++']
 ar = '/opt/devkitpro/devkitARM/bin/arm-none-eabi-ar'
 cmake = 'cmake'
 

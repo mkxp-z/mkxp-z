@@ -1,6 +1,6 @@
 [binaries]
-c = '/opt/miyoo/usr/bin/arm-linux-gcc'
-cpp = '/opt/miyoo/usr/bin/arm-linux-g++'
+c = ['ccache', '/opt/miyoo/usr/bin/arm-linux-gcc']
+cpp = ['ccache', '/opt/miyoo/usr/bin/arm-linux-g++']
 ar = 'ar'
 cmake = 'cmake'
 

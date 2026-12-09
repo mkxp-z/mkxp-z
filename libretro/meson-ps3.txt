@@ -1,6 +1,6 @@
 [binaries]
-c = 'ppu-gcc'
-cpp = 'ppu-g++'
+c = ['ccache', 'ppu-gcc']
+cpp = ['ccache', 'ppu-g++']
 ar = 'ppu-ar'
 cmake = 'cmake'
 
