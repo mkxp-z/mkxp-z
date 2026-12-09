@@ -48,6 +48,8 @@ foreach dep_name : [
     endif
 endforeach
 
+meson.override_dependency('threads', declare_dependency(compile_args: ['-DPIXMAN_NO_TLS']), static: true)
+
 cmake_base_options = {
     'CMAKE_POLICY_VERSION_MINIMUM': '3.10',
     'CMAKE_ANDROID_API': android_api_level,
@@ -1356,9 +1358,9 @@ if not is_libretro
 endif
 
 if host_system in ['windows', 'cygwin']
-    global_link_args += ['-static-libgcc', '-static-libstdc++', '-Wl,-Bstatic', '-lpthread', '-Wl,-Bdynamic', '-Wl,--stack=0x200000']
+    global_link_args += ['-static-libgcc', '-static-libstdc++', '-Wl,-Bstatic', have_any_thread and compilers['c'].find_library('pthread', required: false).found() ? '-lpthread' : [], '-Wl,-Bdynamic', '-Wl,--stack=0x200000']
 else
-    global_link_args += ['-static-libstdc++']
+    global_link_args += ['-static-libstdc++', have_any_thread and compilers['c'].find_library('pthread', required: false).found() ? '-lpthread' : []]
 endif
 
 if is_libretro
