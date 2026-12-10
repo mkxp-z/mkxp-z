@@ -439,13 +439,25 @@ else
 endif
 
 if is_devkitarm
-    global_args += '-D__DEVKITPRO__'
-    global_args += '-D__DEVKITARM__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITARM__', language: 'c')
+    extra_base_cflags += '-D__DEVKITARM__'
+    add_global_arguments('-D__DEVKITARM__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITARM__'
 endif
 
 if is_devkitppc
-    global_args += '-D__DEVKITPRO__'
-    global_args += '-D__DEVKITPPC__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPPC__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPPC__'
+    add_global_arguments('-D__DEVKITPPC__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPPC__'
 endif
 
 if not have_std_mutex and not have_pthread_mutex
@@ -513,27 +525,48 @@ if sizeof['void*'] <= 4
 endif
 
 if is_vitasdk
-    global_args += '-mfpu=neon'
-endif
-
-if is_vitasdk
-    global_args += '-mword-relocations'
+    extra_args = [
+        '-mfpu=neon',
+        '-mword-relocations',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
 endif
 
 if is_devkitarm
-    global_args += '-march=armv6k'
-    global_args += '-mtune=mpcore'
-    global_args += '-mfloat-abi=hard'
-    global_args += '-marm'
-    global_args += '-mfpu=vfp'
-    global_args += '-mtp=soft'
+    extra_args = [
+        '-march=armv6k',
+        '-mtune=mpcore',
+        '-mfloat-abi=hard',
+        '-marm',
+        '-mfpu=vfp',
+        '-mtp=soft',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
 endif
 
 if is_devkita64
-    global_args += '-march=armv8-a'
-    global_args += '-mtune=cortex-a57'
-    global_args += '-mtp=soft'
-    global_args += '-ftls-model=local-exec'
+    extra_args = [
+        '-march=armv8-a',
+        '-mtune=cortex-a57',
+        '-mtp=soft',
+        '-ftls-model=local-exec',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
 endif
 
 global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
