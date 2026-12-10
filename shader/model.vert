@@ -20,7 +20,7 @@ attribute vec3 position;
 attribute vec2 texCoord;
 
 varying vec2 v_texCoord;
-varying vec3 v_world;   // position in the same space as modelA (before the camera yaw): lights use it
+varying vec3 v_world;   // position AFTER the camera yaw (the space of a Ruby-rotated model): the lights are given in this space
 
 const float NEAR = 16.0;
 const float FAR  = 16384.0;
@@ -34,8 +34,6 @@ void main()
 	w.y =  p.y;
 	w.z = -p.x * yaw.x + p.z * yaw.y;
 	w += modelA.xyz;
-	v_world = w;
-
 	// Camera yaw: rotate the world offset (relative to the focus point) into
 	// camera space. Same matrix as the model yaw above and as the Ruby
 	// DSOverworld::Camera#rotate, so a caller can either pre-rotate the
@@ -44,6 +42,7 @@ void main()
 	float rz = -w.x * camYaw.x + w.z * camYaw.y;
 	w.x = rx;
 	w.z = rz;
+	v_world = w;   // same space whether the yaw was applied in Ruby (camYaw = 0,1) or here: one light position fits every draw
 
 	float sinP = camA.x;
 	float cosP = camA.y;

@@ -97,11 +97,10 @@ void main()
 	vec3 lit = vec3(0.0);
 	if (lightN > 0.5)
 	{
-		// Face normal from the screen-space derivatives of the world position, flipped to face the camera. The view axis
-		// (pointing away from the camera) in THIS space is (cosP*sinYaw, -sinP, -cosP*cosYaw): the camera yaw is the
-		// rotation the vertex shader applies AFTER v_world, so the axis is rotated back by it.
+		// Face normal from the screen-space derivatives of the world position, flipped to face the camera. v_world is
+		// already after the camera yaw, so the view axis (pointing away from the camera) is simply (0, -sinP, -cosP).
 		vec3 N = normalize(cross(dFdx(v_world), dFdy(v_world)) + vec3(0.0, 0.0001, 0.0));
-		vec3 axis = vec3(camA.y * camYaw.x, -camA.x, -camA.y * camYaw.y);
+		vec3 axis = vec3(0.0, -camA.x, -camA.y);
 		if (dot(N, axis) > 0.0)
 			N = -N;
 		for (int i = 0; i < 8; ++i)
