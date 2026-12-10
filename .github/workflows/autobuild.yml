@@ -1598,14 +1598,14 @@ jobs:
             arch_llvm: armv7a-linux-androideabi24
             arch_cmake: armv7-a
             cpu_family: arm
-            cpu: generic-armv7-a
+            cpu: armv7
             endian: little
             cache: false
           - arch_mkxpz: arm64
             arch_llvm: aarch64-linux-android21
             arch_cmake: aarch64
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
             cache: false
           - arch_mkxpz: x86
@@ -1814,7 +1814,7 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-macos11.0 # macOS 11 is the first version of macOS with support for 64-bit ARM
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
             cache: false
           - system_name: macOS
@@ -1834,7 +1834,7 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-ios10.0 # iOS 10 is the first version of iOS with support for 64-bit ARM
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
             cache: false
           - system_name: tvOS
@@ -1844,7 +1844,7 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-tvos9.0 # tvOS 9 is the first version of tvOS with support for installing apps
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
             cache: false
     steps:
