@@ -174,6 +174,7 @@ extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_l
 #endif
 
 #ifdef MKXPZ_NO_STD_SPRINTF
+extern "C" int vsprintf(char *buffer, const char *format, va_list vlist);
 int std::sprintf(char *buffer, const char *format, ...) {
     va_list vlist;
     va_start(vlist, format);
@@ -184,6 +185,7 @@ int std::sprintf(char *buffer, const char *format, ...) {
 #endif
 
 #ifdef MKXPZ_NO_STD_SNPRINTF
+extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
 int std::snprintf(char *buffer, size_t buf_size, const char *format, ...) {
     va_list vlist;
     va_start(vlist, format);
@@ -194,12 +196,14 @@ int std::snprintf(char *buffer, size_t buf_size, const char *format, ...) {
 #endif
 
 #ifdef MKXPZ_NO_STD_VSPRINTF
+extern "C" int vsprintf(char *buffer, const char *format, va_list vlist);
 int std::vsprintf(char *buffer, const char *format, va_list vlist) {
     return ::vsprintf(buffer, buf_size, format, vlist);
 }
 #endif
 
 #ifdef MKXPZ_NO_STD_VSNPRINTF
+extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
 int std::vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist) {
     return ::vsnprintf(buffer, buf_size, format, vlist);
 }
@@ -322,7 +326,8 @@ std::string std::to_string(double x) {
 #endif
 
 #ifdef MKXPZ_NO_STD_STOI
-int std::stoi(const std::string &str, size_t *pos = nullptr, int base = 10) {
+extern "C" long strtol(const char *str, char **str_end, int base);
+int std::stoi(const std::string &str, size_t *pos, int base) {
     char *ptr;
     int result = (int)::strtol(str.c_str(), &ptr, base);
     if (pos != nullptr) {
@@ -333,7 +338,8 @@ int std::stoi(const std::string &str, size_t *pos = nullptr, int base = 10) {
 #endif
 
 #ifdef MKXPZ_NO_STD_STOL
-long std::stol(const std::string &str, size_t *pos = nullptr, int base = 10) {
+extern "C" long strtol(const char *str, char **str_end, int base);
+long std::stol(const std::string &str, size_t *pos, int base) {
     char *ptr;
     long result = ::strtol(str.c_str(), &ptr, base);
     if (pos != nullptr) {
@@ -344,7 +350,8 @@ long std::stol(const std::string &str, size_t *pos = nullptr, int base = 10) {
 #endif
 
 #ifdef MKXPZ_NO_STD_STOLL
-long long std::stoll(const std::string &str, size_t *pos = nullptr, int base = 10) {
+extern "C" long long strtoll(const char *str, char **str_end, int base);
+long long std::stoll(const std::string &str, size_t *pos, int base) {
     char *ptr;
     long long result = ::strtoll(str.c_str(), &ptr, base);
     if (pos != nullptr) {
@@ -355,7 +362,8 @@ long long std::stoll(const std::string &str, size_t *pos = nullptr, int base = 1
 #endif
 
 #ifdef MKXPZ_NO_STD_STOUL
-unsigned long std::stoul(const std::string &str, size_t *pos = nullptr, int base = 10) {
+extern "C" unsigned long strtoul(const char *str, char **str_end, int base);
+unsigned long std::stoul(const std::string &str, size_t *pos, int base) {
     char *ptr;
     unsigned long result = ::strtoul(str.c_str(), &ptr, base);
     if (pos != nullptr) {
@@ -366,7 +374,8 @@ unsigned long std::stoul(const std::string &str, size_t *pos = nullptr, int base
 #endif
 
 #ifdef MKXPZ_NO_STD_STOULL
-unsigned long long std::stoull(const std::string &str, size_t *pos = nullptr, int base = 10) {
+extern "C" unsigned long long strtoull(const char *str, char **str_end, int base);
+unsigned long long std::stoull(const std::string &str, size_t *pos, int base) {
     char *ptr;
     unsigned long long result = ::strtoull(str.c_str(), &ptr, base);
     if (pos != nullptr) {
@@ -377,7 +386,7 @@ unsigned long long std::stoull(const std::string &str, size_t *pos = nullptr, in
 #endif
 
 #ifdef MKXPZ_NO_STD_STOF
-float std::stof(const std::string &str, size_t *pos = nullptr) {
+float std::stof(const std::string &str, size_t *pos) {
     char *ptr;
     float result = ::strtof(str.c_str(), &ptr);
     if (pos != nullptr) {
@@ -388,7 +397,7 @@ float std::stof(const std::string &str, size_t *pos = nullptr) {
 #endif
 
 #ifdef MKXPZ_NO_STD_STOD
-double std::stod(const std::string &str, size_t *pos = nullptr) {
+double std::stod(const std::string &str, size_t *pos) {
     char *ptr;
     double result = ::strtod(str.c_str(), &ptr);
     if (pos != nullptr) {
@@ -399,7 +408,7 @@ double std::stod(const std::string &str, size_t *pos = nullptr) {
 #endif
 
 #ifdef MKXPZ_NO_STD_STOLD
-long double std::stold(const std::string &str, size_t *pos = nullptr) {
+long double std::stold(const std::string &str, size_t *pos) {
     char *ptr;
     long double result = ::strtold(str.c_str(), &ptr);
     if (pos != nullptr) {
