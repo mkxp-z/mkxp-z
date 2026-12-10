@@ -1,10 +1,15 @@
-project('theora', 'c', meson_version: '>=1.3.0')
+project('theora', 'c', meson_version: '>=1.4.0')
 
 theoradec = declare_dependency(
     include_directories: 'include',
+    dependencies: [
+        dependency('ogg', required: true),
+    ],
     link_with: library(
         'theoradec',
-        c_args: get_option('cflags'),
+        dependencies: [
+            dependency('ogg', required: true),
+        ],
         include_directories: 'include',
         sources: [
             'lib/apiwrapper.c',
@@ -25,3 +30,6 @@ theoradec = declare_dependency(
         gnu_symbol_visibility: 'hidden',
     ),
 )
+
+meson.override_dependency('theora', theoradec)
+meson.override_dependency('theoradec', theoradec)

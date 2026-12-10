@@ -1161,15 +1161,6 @@
          type,
 --- a/al/eax/fx_slot_index.cpp
 +++ b/al/eax/fx_slot_index.cpp
-@@ -4,7 +4,7 @@
- 
- #include "exception.h"
- 
--
-+#include "../../src/mkxp-polyfill.h"
- namespace
- {
- 
 @@ -67,5 +67,5 @@ void EaxFxSlotIndex::set(const GUID &guid)
  [[noreturn]]
  void EaxFxSlotIndex::fail(const char* message)
@@ -1211,15 +1202,6 @@
  }
 --- a/al/eax/utils.h
 +++ b/al/eax/utils.h
-@@ -5,7 +5,7 @@
- 
- #include "fmt/core.h"
- #include "opthelpers.h"
--
-+#include "../../src/mkxp-polyfill.h"
- 
- struct EaxAlLowPassParam {
-     float gain;
 @@ -23,7 +23,7 @@ void eax_validate_range(std::string_view value_name, const TValue& value, const
  
      const auto message = fmt::format("{} out of range (value: {}; min: {}; max: {}).", value_name,
@@ -3570,14 +3552,7 @@
  } // namespace
 --- a/common/alassert.cpp
 +++ b/common/alassert.cpp
-@@ -3,13 +3,13 @@
- 
- #include <stdexcept>
- #include <string>
--
-+#include "../../src/mkxp-polyfill.h"
- namespace {
- 
+@@ -9,7 +9,7 @@
  [[noreturn]]
  void throw_error(const std::string &message)
  {
@@ -3588,15 +3563,6 @@
  } /* namespace */
 --- a/common/almalloc.h
 +++ b/common/almalloc.h
-@@ -8,7 +8,7 @@
- #include <type_traits>
- #include <utility>
- #include <variant>
--
-+#include "../../src/mkxp-polyfill.h"
- 
- namespace gsl {
- template<typename T> using owner = T;
 @@ -74,7 +74,7 @@ struct allocator {
  
      gsl::owner<T*> allocate(std::size_t n)
@@ -3658,27 +3624,8 @@
  }
  
  void semaphore::wait() noexcept
---- a/common/alsem.h
-+++ b/common/alsem.h
-@@ -1,6 +1,6 @@
- #ifndef COMMON_ALSEM_H
- #define COMMON_ALSEM_H
--
-+#include "../../src/mkxp-polyfill.h"
- #if defined(__APPLE__)
- #include <AvailabilityMacros.h>
- #include <TargetConditionals.h>
 --- a/common/althreads.h
 +++ b/common/althreads.h
-@@ -4,7 +4,7 @@
- #include <cstdint>
- #include <stdexcept>
- #include <type_traits>
--
-+#include "../../src/mkxp-polyfill.h"
- #ifdef _WIN32
- #define WIN32_LEAN_AND_MEAN
- #include <windows.h>
 @@ -61,19 +61,19 @@ public:
      tss() : mTss{TlsAlloc()}
      {
@@ -4043,15 +3990,6 @@
  void HrtfStore::add_ref()
 --- a/core/logging.h
 +++ b/core/logging.h
-@@ -5,7 +5,7 @@
- 
- #include "fmt/core.h"
- #include "opthelpers.h"
--
-+#include "../../src/mkxp-polyfill.h"
- 
- enum class LogLevel {
-     Disable,
 @@ -27,9 +27,9 @@ void al_print_impl(LogLevel level, const fmt::string_view fmt, fmt::format_args
  
  template<typename ...Args>

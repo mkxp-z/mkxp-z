@@ -1,5 +1,11 @@
-[wrap-git]
-url = https://github.com/xiph/opus
-revision = v1.5.2
-depth = 1
-diff_files = opus-buildtype.patch
+[wrap-file]
+source_url = https://github.com/xiph/opus/releases/download/v1.5.2/opus-1.5.2.tar.gz
+source_fallback_url = https://mirrors.ocf.berkeley.edu/ubuntu/pool/main/o/opus/opus_1.5.2.orig.tar.gz
+source_filename = opus-1.5.2.tar.gz
+source_hash = 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1
+directory = opus-1.5.2
+patch_directory = opus
+method = cmake
+diff_files =
+    opus-buildtype.patch,
+    end-of-diff-files.patch

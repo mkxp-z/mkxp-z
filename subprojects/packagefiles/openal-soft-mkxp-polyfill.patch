@@ -1,115 +1,7 @@
-# This patch makes OpenAL Soft use mkxp-polyfill.cpp to polyfill POSIX threads, `std::mutex` and the C++17 aligned `operator new[]`/`operator delete[]` on platforms where they're not available for better portability.
+# This patch makes OpenAL Soft include the contents mkxp-polyfill.h of at the tops of all of its source files.
 
---- a/al/auxeffectslot.cpp
-+++ b/al/auxeffectslot.cpp
-@@ -28,7 +28,7 @@
- #include <functional>
- #include <iterator>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <stdexcept>
- #include <tuple>
---- a/al/buffer.cpp
-+++ b/al/buffer.cpp
-@@ -32,7 +32,7 @@
- #include <iterator>
- #include <limits>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <optional>
- #include <stdexcept>
---- a/al/debug.cpp
-+++ b/al/debug.cpp
-@@ -7,7 +7,7 @@
- #include <atomic>
- #include <cstring>
- #include <deque>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <stdexcept>
- #include <string>
---- a/al/effect.cpp
-+++ b/al/effect.cpp
-@@ -27,7 +27,7 @@
- #include <cstring>
- #include <iterator>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <string>
- #include <type_traits>
---- a/al/event.cpp
-+++ b/al/event.cpp
-@@ -7,7 +7,7 @@
- #include <bitset>
- #include <exception>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <new>
- #include <optional>
- #include <string>
---- a/al/filter.cpp
-+++ b/al/filter.cpp
-@@ -28,7 +28,7 @@
- #include <cstdio>
- #include <iterator>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <unordered_map>
- #include <vector>
---- a/al/listener.cpp
-+++ b/al/listener.cpp
-@@ -24,7 +24,7 @@
- 
- #include <algorithm>
- #include <cmath>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- 
- #include "AL/al.h"
- #include "AL/alc.h"
---- a/al/source.cpp
-+++ b/al/source.cpp
-@@ -35,7 +35,7 @@
- #include <functional>
- #include <limits>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <optional>
- #include <stdexcept>
---- a/al/state.cpp
-+++ b/al/state.cpp
-@@ -26,7 +26,7 @@
- #include <atomic>
- #include <cmath>
- #include <deque>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <stdexcept>
- #include <string>
 --- a/alc/alc.cpp
 +++ b/alc/alc.cpp
-@@ -48,7 +48,7 @@
- #include <iterator>
- #include <limits>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <new>
- #include <optional>
- #include <stdexcept>
 @@ -314,7 +314,7 @@ std::atomic<ALCenum> LastNullDeviceError{ALC_NO_ERROR};
  bool TrapALCError{false};
  
@@ -128,127 +20,6 @@
  
  
  /************************************************
---- a/alc/alconfig.cpp
-+++ b/alc/alconfig.cpp
-@@ -37,7 +37,7 @@
- #include <fstream>
- #include <istream>
- #include <limits>
--#include <string>
-+#include "../../src/mkxp-polyfill.h"
- #include <string_view>
- #include <utility>
- #include <vector>
---- a/alc/backends/alsa.cpp
-+++ b/alc/backends/alsa.cpp
-@@ -30,7 +30,7 @@
- #include <cstring>
- #include <exception>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <string>
- #include <string_view>
- #include <thread>
---- a/alc/backends/jack.cpp
-+++ b/alc/backends/jack.cpp
-@@ -27,7 +27,7 @@
- #include <cstdio>
- #include <cstring>
- #include <memory.h>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <thread>
- #include <vector>
- 
---- a/alc/backends/opensl.cpp
-+++ b/alc/backends/opensl.cpp
-@@ -28,7 +28,7 @@
- #include <array>
- #include <cstdlib>
- #include <cstring>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <new>
- #include <thread>
- #include <functional>
---- a/alc/backends/otherio.cpp
-+++ b/alc/backends/otherio.cpp
-@@ -49,7 +49,7 @@
- #include <cstring>
- #include <deque>
- #include <future>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <string>
- #include <string_view>
- #include <thread>
---- a/alc/backends/pipewire.cpp
-+++ b/alc/backends/pipewire.cpp
-@@ -38,7 +38,7 @@
- #include <functional>
- #include <iterator>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string_view>
- #include <thread>
---- a/alc/backends/pulseaudio.cpp
-+++ b/alc/backends/pulseaudio.cpp
-@@ -33,7 +33,7 @@
- #include <cstdint>
- #include <cstring>
- #include <limits>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string>
- #include <string_view>
---- a/alc/backends/wasapi.cpp
-+++ b/alc/backends/wasapi.cpp
-@@ -53,7 +53,7 @@
- #include <cstring>
- #include <functional>
- #include <future>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <string>
- #include <string_view>
- #include <thread>
---- a/alc/context.h
-+++ b/alc/context.h
-@@ -8,7 +8,7 @@
- #include <cstdint>
- #include <deque>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <string>
- #include <string_view>
- #include <unordered_map>
---- a/alc/device.h
-+++ b/alc/device.h
-@@ -5,7 +5,7 @@
- 
- #include <atomic>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string>
- #include <unordered_map>
---- a/alc/events.h
-+++ b/alc/events.h
-@@ -5,7 +5,7 @@
- #include "opthelpers.h"
- 
- #include <bitset>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string_view>
- 
 --- a/common/almalloc.h
 +++ b/common/almalloc.h
 @@ -35,13 +35,13 @@ enum FamCount : size_t { };
@@ -284,28 +55,6 @@
  constexpr bool operator==(const allocator<T,N>&, const allocator<U,M>&) noexcept
 --- a/common/alsem.cpp
 +++ b/common/alsem.cpp
-@@ -55,8 +55,8 @@ void semaphore::post()
- void semaphore::wait() noexcept
- { WaitForSingleObject(static_cast<HANDLE>(mSem), INFINITE); }
- 
--bool semaphore::try_wait() noexcept
--{ return WaitForSingleObject(static_cast<HANDLE>(mSem), 0) == WAIT_OBJECT_0; }
-+
-+
- 
- } // namespace al
- 
-@@ -83,8 +83,8 @@ void semaphore::post()
- void semaphore::wait() noexcept
- { dispatch_semaphore_wait(mSem, DISPATCH_TIME_FOREVER); }
- 
--bool semaphore::try_wait() noexcept
--{ return dispatch_semaphore_wait(mSem, DISPATCH_TIME_NOW) == 0; }
-+
-+
- 
- } // namespace al
- 
 @@ -96,27 +96,27 @@ namespace al {
  
  semaphore::semaphore(unsigned int initial)
@@ -360,15 +109,6 @@
  #endif
      native_type mSem{};
  
-@@ -35,7 +35,7 @@ public:
- 
-     void post();
-     void wait() noexcept;
--    bool try_wait() noexcept;
-+
- };
- 
- } // namespace al
 --- a/common/althrd_setname.cpp
 +++ b/common/althrd_setname.cpp
 @@ -39,39 +39,39 @@ void althrd_setname(const char *name [[maybe_unused]])
@@ -379,7 +119,6 @@
 -#ifdef HAVE_PTHREAD_NP_H
 -#include <pthread_np.h>
 -#endif
-+#include "../../src/mkxp-polyfill.h"
 +
 +
 +
@@ -419,20 +158,20 @@
 -#elif defined(HAVE_PTHREAD_SETNAME_NP)
 -    setname_caller(pthread_setname_np, name);
 -#endif
--}
++
++
++
++
++
+ }
  
-+
-+
-+
-+
-+}
  #endif
 --- a/common/althreads.h
 +++ b/common/althreads.h
 @@ -5,7 +5,7 @@
  #include <stdexcept>
  #include <type_traits>
- #include "../../src/mkxp-polyfill.h"
+ 
 -#ifdef _WIN32
 +#if false
  #define WIN32_LEAN_AND_MEAN
@@ -547,61 +286,8 @@
      al::semaphore mEventSem;
      std::unique_ptr<RingBuffer> mAsyncEvents;
      using AsyncEventBitset = std::bitset<al::to_underlying(AsyncEnableBits::Count)>;
---- a/core/converter.cpp
-+++ b/core/converter.cpp
-@@ -5,7 +5,7 @@
- 
- #include <algorithm>
- #include <cassert>
--#include <cmath>
-+#include "../../src/mkxp-polyfill.h"
- #include <cstddef>
- #include <cstdint>
- #include <iterator>
---- a/core/dbus_wrap.cpp
-+++ b/core/dbus_wrap.cpp
-@@ -5,7 +5,7 @@
- 
- #if HAVE_DYNLOAD
- 
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <type_traits>
- 
- #include "logging.h"
---- a/core/dbus_wrap.h
-+++ b/core/dbus_wrap.h
-@@ -9,7 +9,7 @@
- 
- #if HAVE_DYNLOAD
- 
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- 
- #define DBUS_FUNCTIONS(MAGIC) \
- MAGIC(dbus_error_init) \
---- a/core/helpers.cpp
-+++ b/core/helpers.cpp
-@@ -12,7 +12,7 @@
- #include <cstdlib>
- #include <cstring>
- #include <limits>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string>
- #include <string_view>
 --- a/core/hrtf.cpp
 +++ b/core/hrtf.cpp
-@@ -15,7 +15,7 @@
- #include <fstream>
- #include <iterator>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <numeric>
- #include <optional>
- #include <tuple>
 @@ -423,8 +423,8 @@ std::unique_ptr<HrtfStore> CreateHrtfStore(uint rate, uint8_t irSize,
      total += sizeof(std::declval<HrtfStore&>().mCoeffs[0])*irCount;
      total += sizeof(std::declval<HrtfStore&>().mDelays[0])*irCount;
@@ -627,58 +313,23 @@
  };
  using HrtfStorePtr = al::intrusive_ptr<HrtfStore>;
  
---- a/core/logging.cpp
-+++ b/core/logging.cpp
-@@ -7,7 +7,7 @@
- #include <cstdarg>
- #include <cstdio>
- #include <cstring>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string>
- #include <string_view>
---- a/core/mastering.cpp
-+++ b/core/mastering.cpp
-@@ -4,7 +4,7 @@
- #include "mastering.h"
+--- a/meson.build
++++ b/meson.build
+@@ -473,7 +473,7 @@ common_lib = static_library(
+   common_sources,
+   override_options: cpp_std,
+   pic: true,
+-  dependencies: fmt_dep,
++  dependencies: [dependency('mkxp-polyfill'), fmt_dep],
+ )
  
- #include <algorithm>
--#include <cmath>
-+#include "../../src/mkxp-polyfill.h"
- #include <cstddef>
- #include <functional>
- #include <iterator>
---- a/examples/alffplay.cpp
-+++ b/examples/alffplay.cpp
-@@ -20,7 +20,7 @@
- #include <functional>
- #include <future>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <ratio>
- #include <string>
- #include <string_view>
---- a/router/alc.cpp
-+++ b/router/alc.cpp
-@@ -7,7 +7,7 @@
- #include <cstdlib>
- #include <cstring>
- #include <cstdio>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <optional>
- #include <string_view>
- #include <tuple>
---- a/router/router.h
-+++ b/router/router.h
-@@ -8,7 +8,7 @@
- #include <atomic>
- #include <cstdio>
- #include <memory>
--#include <mutex>
-+#include "../../src/mkxp-polyfill.h"
- #include <string>
- #include <utility>
- #include <vector>
+ common_inc = include_directories('.')
+@@ -494,7 +494,7 @@ openal_lib = library(
+   hrtf_h,
+   cpp_args: openal_args,
+   override_options: cpp_std,
+-  dependencies: [
++  dependencies: [dependency('mkxp-polyfill'),
+     common_dep,
+     dl_dep,
+     thread_dep,

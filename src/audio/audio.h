@@ -33,7 +33,6 @@
  *   quite make out their meaning yet) */
 
 #ifdef MKXPZ_RETRO
-#  include "mkxp-polyfill.h"
 #  include "wasm-types.h"
 #else
 #  include <SDL_mutex.h>

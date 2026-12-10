@@ -1066,10 +1066,10 @@ void Sprite::draw(Exception &exception)
 
     if (renderEffect)
     {
-        if (scalingMethod != NearestNeighbor)
+        if (scalingMethod > Bilinear)
         {
             Debug() << "BUG: Smooth SpriteShader not implemented:" << scalingMethod;
-            scalingMethod = NearestNeighbor;
+            scalingMethod = Bilinear;
         }
 
         SpriteShader &shader = shState->shaders().sprite;
@@ -1113,10 +1113,10 @@ void Sprite::draw(Exception &exception)
     }
     else if (p->opacity != 255)
     {
-        if (scalingMethod != NearestNeighbor)
+        if (scalingMethod > Bilinear)
         {
             Debug() << "BUG: Smooth AlphaSpriteShader not implemented:" << scalingMethod;
-            scalingMethod = NearestNeighbor;
+            scalingMethod = Bilinear;
         }
 
         AlphaSpriteShader &shader = shState->shaders().alphaSprite;
@@ -1154,7 +1154,7 @@ void Sprite::draw(Exception &exception)
             base = &shader;
         }
             break;
-#ifdef MKXPZ_SSL
+#ifdef MKXPZ_HAVE_EXTRA_SHADERS
         case xBRZ:
         {
             XbrzSpriteShader &shader = shState->shaders().xbrzSprite;
@@ -1184,7 +1184,7 @@ void Sprite::draw(Exception &exception)
     
     p->bitmap->bindTex(*base, false);
 
-#ifdef MKXPZ_SSL
+#ifdef MKXPZ_HAVE_EXTRA_SHADERS
     if (scalingMethod == xBRZ)
     {
         XbrzShader &shader = shState->shaders().xbrz;

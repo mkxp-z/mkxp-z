@@ -36,7 +36,7 @@
 #include <string>
 
 struct SDL_RWops;
-struct _TTF_Font;
+struct MKXPZ_TTF_FONT;
 struct Config;
 
 struct SharedFontStatePrivate;
@@ -62,7 +62,7 @@ public:
 #ifdef MKXPZ_RETRO
 	FT_Face
 #else
-	_TTF_Font *
+	MKXPZ_TTF_FONT *
 #endif // MKXPZ_RETRO
 	getFont(Exception &exception, std::string family,
 	                   int size, float hiresMult, int outline_size = 0);
@@ -70,7 +70,7 @@ public:
 	bool fontPresent(std::string family) const;
 
 #ifndef MKXPZ_RETRO
-	static _TTF_Font *openBundled(int size);
+	static MKXPZ_TTF_FONT *openBundled(int size);
 #endif // MKXPZ_RETRO
     void setDefaultFontFamily(const std::string &family);
 
@@ -144,7 +144,7 @@ public:
 #ifdef MKXPZ_RETRO
 	FT_Face
 #else
-	_TTF_Font *
+	MKXPZ_TTF_FONT *
 #endif // MKXPZ_RETRO
 	getSdlFont(Exception &exception, int outline_size);
 

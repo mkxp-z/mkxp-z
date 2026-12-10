@@ -28,9 +28,7 @@
 #ifdef MKXPZ_RETRO
 #  include "stb_image_malloc.h"
 #  include <stb_image.h>
-#  include <pixman-region/pixman-region.h>
 #  include FT_STROKER_H
-#  include "mkxp-polyfill.h" // std::lround, std::round, std::to_string
 #  include "sandbox-serial-util.h"
 #else
 #  include <SDL.h>
@@ -38,8 +36,9 @@
 #  include <SDL_ttf.h>
 #  include <SDL_rect.h>
 #  include <SDL_surface.h>
-#  include <pixman.h>
 #endif // MKXPZ_RETRO
+
+#include <pixman.h>
 
 #include "gl-util.h"
 #include "gl-meta.h"
@@ -1279,14 +1278,27 @@ Bitmap::Bitmap(Exception &exception, const Bitmap &other, int frame, bool useDif
     GUARD(other.guardDisposed(exception));
     if (frame > -2) GUARD(other.ensureAnimated(exception));
     
+    Bitmap *hiresBitmap = nullptr;
+
     if (other.hasHires()) {
-        Debug() << "BUG: High-res Bitmap from animation not implemented";
+        // Create a high-res version as well.
+        Bitmap *otherHiresBitmap;
+        GUARD(otherHiresBitmap = other.getHires(exception));
+        hiresBitmap = new Bitmap(exception, *otherHiresBitmap, frame);
+        if (exception.is_error()) {
+            delete hiresBitmap;
+            return;
+        }
+        GUARD(hiresBitmap->setLores(exception, this));
     }
 
     p = new BitmapPrivate(this);
 
     if (other.isMega())
     {
+        Debug() << "BUG: High-res Bitmap from Mega Bitmap not tested";
+
+        p->selfHires = hiresBitmap;
 #ifdef MKXPZ_RETRO
         p->megaSurface = new SDL_Surface {other.p->megaSurface->w, other.p->megaSurface->h, STBI_MALLOC(4 * other.p->megaSurface->w * other.p->megaSurface->h)};
         if (p->megaSurface->pixels == nullptr) {
@@ -1300,10 +1312,14 @@ Bitmap::Bitmap(Exception &exception, const Bitmap &other, int frame, bool useDif
     }
     // TODO: Clean me up
     else if (!other.isAnimated() || frame >= -1) {
+        p->selfHires = hiresBitmap;
         p->gl = shState->texPool().request(exception, other.width(), other.height());
         if (exception.is_error()) {
             delete p;
             return;
+        }
+        if (p->selfHires != nullptr) {
+            p->gl.selfHires = &p->selfHires->getGLTypes();
         }
         
         GLMeta::blitBegin(p->gl, false, SameScale);
@@ -1319,6 +1335,9 @@ Bitmap::Bitmap(Exception &exception, const Bitmap &other, int frame, bool useDif
         GLMeta::blitEnd();
     }
     else {
+        Debug() << "BUG: High-res Bitmap from animation not tested";
+
+        p->selfHires = hiresBitmap;
         p->animation.enabled = true;
         p->animation.fps = other.animationFPS();
         p->animation.width = other.width();

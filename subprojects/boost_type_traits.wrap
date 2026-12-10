@@ -1,5 +1,8 @@
-[wrap-git]
-url = https://github.com/boostorg/type_traits
-revision = boost-1.90.0
-depth = 1
+[wrap-file]
+source_url = https://github.com/boostorg/type_traits/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = type_traits-boost-1.90.0.tar.gz
+source_hash = d8f1f937a56dacbd5bd3067312896f3b2b84ddf7cbeb93f21e1ffd844e512587
+directory = type_traits-boost-1.90.0
 patch_directory = boost_type_traits
+diff_files =
+    end-of-diff-files.patch

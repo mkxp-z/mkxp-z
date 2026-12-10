@@ -25,9 +25,15 @@ extern "C" int isascii(int c) {
 }
 #endif
 
-#include "mkxp-polyfill.h"
+#include <array>
 #include <cassert>
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <string>
 
 #include "forced-assert.h"
 
@@ -85,6 +91,10 @@ void std::mutex::lock() noexcept {
 void std::mutex::unlock() noexcept {
     MKXPZ_FORCED_ASSERT(!mkxp_mutex_unlock(&inner));
 }
+
+std::mutex::native_handle_type std::mutex::native_handle() noexcept {
+    return &inner;
+}
 #  endif
 
 #  ifdef MKXPZ_NO_STD_RECURSIVE_MUTEX
@@ -102,6 +112,10 @@ void std::recursive_mutex::lock() noexcept {
 
 void std::recursive_mutex::unlock() noexcept {
     MKXPZ_FORCED_ASSERT(!mkxp_mutex_unlock(&inner));
+}
+
+std::recursive_mutex::native_handle_type std::recursive_mutex::native_handle() noexcept {
+    return &inner;
 }
 #  endif
 
@@ -156,6 +170,251 @@ extern "C" int vsprintf(char *buffer, const char *format, va_list vlist) {
 #ifdef MKXPZ_NO_VSNPRINTF
 extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist) {
     return stbsp_vsnprintf(buffer, buf_size, format, vlist);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_SPRINTF
+extern "C" int vsprintf(char *buffer, const char *format, va_list vlist);
+int std::sprintf(char *buffer, const char *format, ...) {
+    va_list vlist;
+    va_start(vlist, format);
+    int result = ::vsprintf(buffer, buf_size, format, vlist);
+    va_end(vlist);
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_SNPRINTF
+extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
+int std::snprintf(char *buffer, size_t buf_size, const char *format, ...) {
+    va_list vlist;
+    va_start(vlist, format);
+    int result = ::vsnprintf(buffer, buf_size, format, vlist);
+    va_end(vlist);
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_VSPRINTF
+extern "C" int vsprintf(char *buffer, const char *format, va_list vlist);
+int std::vsprintf(char *buffer, const char *format, va_list vlist) {
+    return ::vsprintf(buffer, buf_size, format, vlist);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_VSNPRINTF
+extern "C" int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
+int std::vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist) {
+    return ::vsnprintf(buffer, buf_size, format, vlist);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_ROUND
+float std::round(float x) {
+    return ::roundf(x);
+}
+
+double std::round(double x) {
+    return ::round(x);
+}
+
+long double std::round(long double x) {
+    return ::roundl(x);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_LROUND
+long std::lround(float x) {
+    return ::lroundf(x);
+}
+
+long std::lround(double x) {
+    return ::lround(x);
+}
+
+long std::lround(long double x) {
+    return ::lroundl(x);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_COPYSIGN
+float std::copysign(float x, float y) {
+    return ::copysignf(x, y);
+}
+
+double std::copysign(double x, double y) {
+    return ::copysign(x, y);
+}
+
+long double std::copysign(long double x, long double y) {
+    return ::copysignl(x, y);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_CBRT
+float std::cbrt(float x) {
+    return ::cbrtf(x);
+}
+
+double std::cbrt(double x) {
+    return ::cbrt(x);
+}
+
+long double std::cbrt(long double x) {
+    return ::cbrtl(x);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_LOG2
+float std::log2(float x) {
+    return ::log2f(x);
+}
+
+double std::log2(double x) {
+    return ::log2(x);
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_TO_STRING
+std::string std::to_string(int x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%d", x);
+    return array.data();
+}
+
+std::string std::to_string(long x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%ld", x);
+    return array.data();
+}
+
+std::string std::to_string(long long x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%lld", x);
+    return array.data();
+}
+
+std::string std::to_string(unsigned int x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%u", x);
+    return array.data();
+}
+
+std::string std::to_string(unsigned long x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%lu", x);
+    return array.data();
+}
+
+std::string std::to_string(unsigned long long x) {
+    std::array<char, 22> array;
+    sprintf(array.data(), "%llu", x);
+    return array.data();
+}
+
+std::string std::to_string(float x) {
+    std::array<char, 256> array;
+    sprintf(array.data(), "%f", x);
+    return array.data();
+}
+
+std::string std::to_string(double x) {
+    std::array<char, 256> array;
+    sprintf(array.data(), "%f", x);
+    return array.data();
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOI
+extern "C" long strtol(const char *str, char **str_end, int base);
+int std::stoi(const std::string &str, size_t *pos, int base) {
+    char *ptr;
+    int result = (int)::strtol(str.c_str(), &ptr, base);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOL
+extern "C" long strtol(const char *str, char **str_end, int base);
+long std::stol(const std::string &str, size_t *pos, int base) {
+    char *ptr;
+    long result = ::strtol(str.c_str(), &ptr, base);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOLL
+extern "C" long long strtoll(const char *str, char **str_end, int base);
+long long std::stoll(const std::string &str, size_t *pos, int base) {
+    char *ptr;
+    long long result = ::strtoll(str.c_str(), &ptr, base);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOUL
+extern "C" unsigned long strtoul(const char *str, char **str_end, int base);
+unsigned long std::stoul(const std::string &str, size_t *pos, int base) {
+    char *ptr;
+    unsigned long result = ::strtoul(str.c_str(), &ptr, base);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOULL
+extern "C" unsigned long long strtoull(const char *str, char **str_end, int base);
+unsigned long long std::stoull(const std::string &str, size_t *pos, int base) {
+    char *ptr;
+    unsigned long long result = ::strtoull(str.c_str(), &ptr, base);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOF
+float std::stof(const std::string &str, size_t *pos) {
+    char *ptr;
+    float result = ::strtof(str.c_str(), &ptr);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOD
+double std::stod(const std::string &str, size_t *pos) {
+    char *ptr;
+    double result = ::strtod(str.c_str(), &ptr);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
+}
+#endif
+
+#ifdef MKXPZ_NO_STD_STOLD
+long double std::stold(const std::string &str, size_t *pos) {
+    char *ptr;
+    long double result = ::strtold(str.c_str(), &ptr);
+    if (pos != nullptr) {
+        *pos = ptr - str.c_str();
+    }
+    return result;
 }
 #endif
 
@@ -271,7 +530,7 @@ struct mkxp_sem_private {
 };
 #endif
 
-extern "C" int mkxp_mutex_init(mkxp_mutex_t *mutex, bool recursive) {
+extern "C" int mkxp_mutex_init(mkxp_mutex_t *mutex, int recursive) {
 #ifndef MKXPZ_NO_STD_MUTEX
     mutex->recursive = recursive;
     if (recursive) {
@@ -526,9 +785,9 @@ extern "C" int mkxp_sem_wait(mkxp_sem_t *sem) {
 #endif
 }
 
-extern "C" void mkxp_sleep_ms(uint32_t milliseconds) {
+extern "C" void mkxp_sleep_ms(unsigned int milliseconds) {
 #ifndef MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR
-    std::this_thread::sleep_for(std::chrono::duration<uint32_t, std::milli>(milliseconds));
+    std::this_thread::sleep_for(std::chrono::duration<unsigned int, std::milli>(milliseconds));
 #elif !defined(MKXPZ_NO_USLEEP)
     usleep((useconds_t)1000 * (useconds_t)milliseconds);
 #elif !defined(MKXPZ_NO_NANOSLEEP)
@@ -619,3 +878,12 @@ extern "C" mkxp_thread_id_t mkxp_thread_self(void) {
     return 0;
 #endif
 }
+
+#ifdef MKXPZ_RETRO
+// This function is defined in core/helpers.cpp in OpenAL Soft,
+// but we don't compile core/helpers.cpp in libretro builds because that file has problems compiling for PlayStation 3,
+// so we have a dummy version here in libretro builds to prevent linker errors.
+// We only use OpenAL Soft's loopback driver in libretro builds, which doesn't actually use this function.
+void SetRTPriority() {
+}
+#endif

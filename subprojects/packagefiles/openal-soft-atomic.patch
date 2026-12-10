@@ -1,5 +1,4 @@
-# Prevents OpenAL Soft from trying to check if atomic types are lock-free since it causes compilation errors when cross building for Alpine Linux. (But why does it cause compilation errors ???)
-# Besides, who cares if the atomic types are lock-free or not? The one platform where something like this could matter, Emscripten, does have all the atomic types that OpenAL Soft uses as lock-free, so it doesn't really matter.
+# Prevents OpenAL Soft from trying to check if atomic types are lock-free since it causes compilation errors when building for Nintendo 3DS.
 
 --- a/common/atomic.h
 +++ b/common/atomic.h

@@ -2,7 +2,7 @@
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -887,8 +887,8 @@ endif ()
+@@ -903,8 +903,8 @@ endif ()
  
  # Process subdirectories
  add_subdirectory ( src )

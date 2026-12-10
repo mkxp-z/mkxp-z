@@ -8,18 +8,6 @@
 
 #include "debugwriter.h"
 
-#if defined(__LINUX__) || defined(__ANDROID__)
-#  define FLUID_LIB "libfluidsynth.so.3"
-#elif defined(MKXPZ_BUILD_XCODE)
-#  define FLUID_LIB "@rpath/libfluidsynth.dylib"
-#elif defined(__APPLE__)
-#  define FLUID_LIB "libfluidsynth.3.dylib"
-#elif defined(__WIN32__)
-#  define FLUID_LIB "fluidsynth.dll"
-#elif !defined(MKXPZ_RETRO) && !defined(SHARED_FLUID)
-#  error "platform not recognized"
-#endif
-
 struct FluidFunctions fluid;
 #if !defined(MKXPZ_RETRO) && !defined(SHARED_FLUID)
 static void *so;
@@ -36,7 +24,7 @@ void initFluidFunctions()
 	fluid.name = real_name;
 
 #else
-	so = SDL_LoadObject(FLUID_LIB);
+	so = SDL_LoadObject(MKXPZ_FLUIDSYNTH_SONAME);
 
 	if (!so)
 		goto fail;
@@ -59,7 +47,7 @@ FLUID_FUNCS2
 
 #if !defined(MKXPZ_RETRO) && !defined(SHARED_FLUID)
 fail:
-	Debug() << "Failed to load " FLUID_LIB ". Midi playback is disabled.";
+	Debug() << "Failed to load " MKXPZ_FLUIDSYNTH_SONAME ". Midi playback is disabled.";
 
 	memset(&fluid, 0, sizeof(fluid));
 	SDL_UnloadObject(so);

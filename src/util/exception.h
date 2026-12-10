@@ -25,7 +25,6 @@
 #include <string>
 #include <stdio.h>
 #include <stdarg.h>
-#include "mkxp-polyfill.h" // vsnprintf
 
 struct Exception
 {

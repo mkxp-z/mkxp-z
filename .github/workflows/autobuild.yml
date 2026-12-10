@@ -10,69 +10,172 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
-    name: Windows
+  verify-ruby-configure-scripts:
+    name: Verify Ruby ${{ matrix.version }} configure scripts
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 3.1
+    env:
+      packages: autoconf meson python3
+    steps:
+      - name: Set up Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Install dependencies
+        run: |
+          nix-channel --add https://github.com/NixOS/nixpkgs/archive/refs/tags/26.05.tar.gz nixpkgs
+          nix-channel --update nixpkgs
+          nix-shell --packages $packages --run ''
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Verify
+        run: |
+          xargs -0 nix-shell --packages $packages --run << 'EOF'
+            set -eo pipefail
+            meson subprojects download ruby-${{ matrix.version }}
+            cd "subprojects/$(sed 's/^    //' << '  PYTHON' | python)"
+              import configparser
+              config = configparser.ConfigParser()
+              config.read('subprojects/ruby-${{ matrix.version }}.wrap')
+              print(config['wrap-file']['directory'])
+            PYTHON
+            hashes="$(sha256sum -b configure tool/config.guess tool/config.sub)"
+            cat <<< "$hashes"
+            autoreconf -fi
+            sha256sum -c <<< "$hashes"
+          EOF
+
+  build-source-tarball:
+    name: ${{ matrix.job-name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job-name: Source tarball with dependencies
+            artifact-name: source-with-dependencies
+            dist-subprojects: all
+          - job-name: Source tarball without dependencies
+            artifact-name: source-without-dependencies
+            dist-subprojects: none
+    steps:
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y bison ccache cmake diffutils git make ruby
+          # The Meson version provided by APT is too old so we install Meson using pip instead
+          sudo apt install -y ninja-build python3-pip
+          pip3 install meson
+          sudo apt install -y gcc g++
+
+          sudo apt install -y gzip tar zstd
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Prepare tarball
+        run: |
+          meson subprojects download
+          meson setup -Ddist_subprojects=${{ matrix.dist-subprojects }} build
+          meson dist -C build --no-tests --formats gztar
+          mv build/meson-dist/*.tar.gz dist.tar.gz
+
+      - name: Repack tarball deterministically
+        run: |
+          mkdir dist
+          tar -C dist -xzf dist.tar.gz
+          rm dist.tar.gz
+          tar -C dist --mtime=@$(git show --no-patch --format=%ct) --sort=name --format=posix --mode=a=rX,u+w --owner=0 --group=0 --numeric-owner --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime -cf dist.tar "$(ls dist)"
+          zstd --rm -T0 --ultra -20 dist.tar
+          mv dist.tar.zst mkxp-z.${{ matrix.artifact-name }}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}.tar.zst
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: mkxp-z.${{ matrix.artifact-name }}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}.tar.zst
+          archive: false
+
+  build-windows-msys2:
+    name: Windows MSYS2
     runs-on: windows-latest
     steps:
-      - name: Set up MSYS2
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
         uses: msys2/setup-msys2@v2
         with:
           msystem: mingw64
           install: >-
-            base-devel
-            git
-            ruby
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-autotools
+            bison mingw-w64-x86_64-ccache mingw-w64-x86_64-cmake diffutils mingw-w64-x86_64-git make mingw-w64-x86_64-meson mingw-w64-x86_64-ruby
             mingw-w64-x86_64-gcc
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
-      - id: short-sha
-        name: Get Git commit hash
-        shell: msys2 {0}
-        run: |
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - name: Restore cache
-        uses: actions/cache@v4
+      - name: Restore from cache
+        if: false
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            windows/build-mingw64
-            windows/downloads
-          key: win-${{ hashFiles('windows/Makefile') }}
+          path: ccache
+          key: windows-msys2-x86_64-
+          restore-keys: windows-msys2-x86_64-
 
-      - name: Build all dependencies
+      - name: Set up ccache
         shell: msys2 {0}
         run: |
-          cd windows
-          make
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
-      - name: Build exe
+      - name: Configure
         shell: msys2 {0}
         run: |
-          source windows/vars.sh
-          meson setup build
-          cd build
-          ninja
-          strip ./mkxp-z.exe
+          meson setup --prefix "$(pwd)/build/artifact" --buildtype release -Dstrip=true -Db_lto=true build
 
-      - name: Prepare archive
+      - name: Build
+        id: build
         shell: msys2 {0}
         run: |
-          mkdir build/artifact
-          cd build/artifact
-          cp /mingw64/bin/zlib1.dll .
-          cp ../../windows/build-mingw64/bin/x64-msvcrt-ruby310.dll .
-          cp -r ../../windows/build-mingw64/lib/ruby/3.1.0 .
-          mv ./3.1.0 ./stdlib
-          cp ../mkxp-z.exe .
-          cp ../../mkxp.json .
-          cp -r ../../scripts .
-          cp ../../assets/LICENSE.mkxp-z-with-https.txt .
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: false
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: windows-msys2-x86_64-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        shell: msys2 {0}
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        shell: msys2 {0}
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        shell: msys2 {0}
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
 
       - name: Check for DLLs missing from the artifact
         shell: msys2 {0}
@@ -80,7 +183,7 @@ jobs:
           cd build/artifact
           error_flag=
 
-          for file in *.exe *.dll
+          for file in *.exe
           do
             ldd_output="$(ldd "$file")"
             echo "$file"
@@ -104,387 +207,932 @@ jobs:
           fi
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: mkxp-z.windows.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          name: mkxp-z.windows.msys2.x86_64.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
           path: build/artifact
 
-  build-linux-native:
-    name: Ubuntu 22.04 x86_64
-    runs-on: ubuntu-22.04
+  build-windows-cross:
+    name: Windows ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: arm64
+            clang: true
+            cache: true
+          - arch_mkxpz: i686
+            clang: true
+            cache: false
+          - arch_mkxpz: x86_64
+            clang: false
+            cache: true
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - id: short-sha
-        name: Get Git commit hash
-        run: |
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - name: Restore cache
-        uses: actions/cache@v4
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
         with:
-          path: |
-            linux/build-x86_64
-            linux/downloads
-          key: lin-x86_64-${{ hashFiles('linux/Makefile') }}
+          length: 7
 
-      - name: Install apt dependencies
+      - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install git wget build-essential cmake ninja-build python3-pip autoconf automake libtool pkg-config ruby bison xxd zlib1g-dev libbz2-dev xorg-dev libgl1-mesa-dev libasound2-dev libpulse-dev -y
+          sudo apt install -y bison ccache cmake diffutils git make ruby
+          # The Meson version provided by APT is too old so we install Meson using pip instead
+          sudo apt install -y ninja-build python3-pip
           pip3 install meson
+          sudo apt install -y gcc g++
 
-      - name: Build everything else
-        run: |
-          cd linux
-          make
+          if [ '${{ matrix.clang }}' = 'true' ]
+          then
+            llvm_mingw_version=20260224-msvcrt-ubuntu-22.04-x86_64
+            sudo apt install -y curl tar xz-utils
+            curl --retry 5 -Lo llvm-mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/$(echo $llvm_mingw_version | cut -f 1 -d -)/llvm-mingw-$llvm_mingw_version.tar.xz
+            tar -xJf llvm-mingw.tar.xz
+            rm llvm-mingw.tar.xz
+            mv llvm-mingw-$llvm_mingw_version ${{ runner.temp }}
+            ${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/clang --version
+            echo "PATH=${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin:$PATH" >> "$GITHUB_ENV"
+          else
+            sudo apt install -y mingw-w64
+          fi
 
-      - name: Build executable
-        run: |
-          source linux/vars.sh
-          meson setup build --bindir=. --prefix=$GITHUB_WORKSPACE/build/local
-          cd build
-          ninja
-          ninja install
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Prepare archive
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: windows-cross-${{ matrix.arch_mkxpz }}-
+          restore-keys: windows-cross-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
         run: |
-          cd build/local
-          cp -r ../../linux/build-x86_64/lib/ruby/3.1.0 .
-          mv ./3.1.0 ./stdlib
-          cp ../../mkxp.json .
-          cp -r ../../scripts .
-          cp ../../assets/LICENSE.mkxp-z-with-https.txt .
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure
+        run: |
+          if [ '${{ matrix.clang }}' = 'true' ]
+          then
+            compiler=clang
+          else
+            compiler=gcc
+          fi
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file windows/meson-$compiler-${{ matrix.arch_mkxpz }}.txt --buildtype release -Dstrip=true -Db_lto=true build
+
+      - name: Build
+        id: build
+        run: |
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: windows-cross-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: mkxp-z.linux.ubuntu.22.04.x86_64.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
-          path: build/local
+          name: mkxp-z.windows.cross.${{matrix.arch_mkxpz}}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: build/artifact
 
-  build-linux-cross:
-    name: Ubuntu 22.04 ${{matrix.arch_mkxpz}}
-    runs-on: ubuntu-22.04
-    continue-on-error: ${{ matrix.experimental }}
+  build-linux-gnu:
+    name: ${{ matrix.distro }} ${{ matrix.suite }} ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch_mkxpz: armv6
             arch_debian: armhf
-            arch_gcc: arm-linux-gnueabihf
-            experimental: false
+            cpu-family: arm
+            cpu: armv6zk
+            endian: little
+            distro: raspbian
+            suite: bullseye
+            cache: false
           - arch_mkxpz: armv7
             arch_debian: armhf
-            arch_gcc: arm-linux-gnueabihf
-            experimental: false
+            cpu-family: arm
+            cpu: armv7
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: armv7-neon
             arch_debian: armhf
-            arch_gcc: arm-linux-gnueabihf
-            experimental: false
+            cpu-family: arm
+            cpu: armv7
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: arm64
             arch_debian: arm64
-            arch_gcc: aarch64-linux-gnu
-            experimental: false
+            cpu-family: aarch64
+            cpu: aarch64
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: true
+          - arch_mkxpz: i386
+            arch_debian: i386
+            cpu-family: x86
+            cpu: i386
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: powerpc
+            arch_debian: powerpc
+            cpu-family: ppc
+            cpu: powerpc
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: ppc64
+            arch_debian: ppc64
+            cpu-family: ppc64
+            cpu: powerpc64
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
           - arch_mkxpz: power8le
             arch_debian: ppc64el
-            arch_gcc: powerpc64le-linux-gnu
-            experimental: false
-          - arch_mkxpz: power9le
-            arch_debian: ppc64el
-            arch_gcc: powerpc64le-linux-gnu
-            experimental: false
-          - arch_mkxpz: s390x
-            arch_debian: s390x
-            arch_gcc: s390x-linux-gnu
-            experimental: false
+            cpu-family: ppc64
+            cpu: powerpc64le
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: riscv64
             arch_debian: riscv64
-            arch_gcc: riscv64-linux-gnu
-            # libjxl/highway compatibility issue, TODO check if fixed in later SDL_image.
-            # Also probably an OpenSSL arch name issue, which might be fixed by now.
-            experimental: true
+            cpu-family: riscv64
+            cpu: riscv64
+            endian: little
+            distro: ubuntu
+            suite: jammy
+            cache: false
+          - arch_mkxpz: s390x
+            arch_debian: s390x
+            cpu-family: s390x
+            cpu: s390x
+            endian: big
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: x86_64
+            arch_debian: amd64
+            cpu-family: x86_64
+            cpu: x86_64
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: true
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - id: short-sha
-        name: Get Git commit hash
-        run: |
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - name: Restore cache
-        uses: actions/cache@v4
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
         with:
-          path: |
-            linux/build-${{matrix.arch_mkxpz}}
-            linux/downloads
-          key: lin-${{matrix.arch_mkxpz}}-${{ hashFiles('linux/Makefile', 'linux/target*', 'linux/toolchain*') }}
+          length: 7
 
-      - name: Install apt dependencies
+      - name: Install dependencies
         run: |
-          sudo sed -i "s/deb /deb [arch=amd64] /g" /etc/apt/sources.list
-          sudo dpkg --add-architecture ${{matrix.arch_debian}}
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy main restricted" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy-updates main restricted" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy universe" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy-updates universe" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy multiverse" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy-updates multiverse" | sudo tee -a /etc/apt/sources.list
-          echo "deb [arch=${{matrix.arch_debian}}] http://ports.ubuntu.com/ jammy-backports main restricted universe multiverse" | sudo tee -a /etc/apt/sources.list
           sudo apt update
-          sudo apt install git wget build-essential cmake ninja-build python3-pip autoconf automake libtool pkg-config ruby bison xxd -y
-          pip3 install meson
-          sudo apt install libfontenc-dev:${{matrix.arch_debian}} libfs-dev:${{matrix.arch_debian}} libice-dev:${{matrix.arch_debian}} libsm-dev:${{matrix.arch_debian}} libx11-dev:${{matrix.arch_debian}} libxau-dev:${{matrix.arch_debian}} libxaw7-dev:${{matrix.arch_debian}} libxcomposite-dev:${{matrix.arch_debian}} libxcursor-dev:${{matrix.arch_debian}} libxdamage-dev:${{matrix.arch_debian}} libxdmcp-dev:${{matrix.arch_debian}} libxext-dev:${{matrix.arch_debian}} libxfixes-dev:${{matrix.arch_debian}} libxfont-dev:${{matrix.arch_debian}} libxft-dev:${{matrix.arch_debian}} libxi-dev:${{matrix.arch_debian}} libxinerama-dev:${{matrix.arch_debian}} libxkbfile-dev:${{matrix.arch_debian}} libxmu-dev:${{matrix.arch_debian}} libxmuu-dev:${{matrix.arch_debian}} libxpm-dev:${{matrix.arch_debian}} libxrandr-dev:${{matrix.arch_debian}} libxrender-dev:${{matrix.arch_debian}} libxres-dev:${{matrix.arch_debian}} libxss-dev:${{matrix.arch_debian}} libxt-dev:${{matrix.arch_debian}} libxtst-dev:${{matrix.arch_debian}} libxv-dev:${{matrix.arch_debian}} libxvmc-dev:${{matrix.arch_debian}} libxxf86dga-dev:${{matrix.arch_debian}} libxxf86vm-dev:${{matrix.arch_debian}} x11proto-dev:${{matrix.arch_debian}} xserver-xorg-dev:${{matrix.arch_debian}} xtrans-dev:${{matrix.arch_debian}} -y
-          sudo apt install gcc-${{matrix.arch_gcc}} g++-${{matrix.arch_gcc}} zlib1g-dev:${{matrix.arch_debian}} libbz2-dev:${{matrix.arch_debian}} libgl1-mesa-dev:${{matrix.arch_debian}} libasound2-dev:${{matrix.arch_debian}} libpulse-dev:${{matrix.arch_debian}} -y
+          sudo apt install -y bison ccache cmake diffutils git make meson ruby
+          if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
+          then
+            # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
+            linker=mold
+            sudo apt install -y clang llvm mold
+          else
+            linker=lld
+            sudo apt install -y clang lld llvm
+          fi
+          echo "linker=$linker" >> "$GITHUB_ENV"
 
-      - name: Build everything else
-        run: |
-          cd linux
-          source target-${{matrix.arch_mkxpz}}.sh
-          make
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Build executable
+      - name: Set up sysroot
         run: |
-          source linux/target-${{matrix.arch_mkxpz}}.sh
-          source linux/vars.sh
-          meson setup --cross-file linux/$ARCH_MESON_TOOLCHAIN build --bindir=. --prefix=$GITHUB_WORKSPACE/build/local
-          cd build
-          ninja
-          ninja install
-          cp "$MKXPZ_PREFIX/lib/$("$ARCH_CONFIGURE-objdump" -p local/mkxp-z* | grep -i NEEDED | grep -Eo 'libruby.so.[0-9\.]+')" local/lib*/
-          cp "/usr/lib/$ARCH_CONFIGURE/$("$ARCH_CONFIGURE-objdump" -p local/lib*/libruby.so* | grep -i NEEDED | grep -Eo 'libcrypt.so.[0-9\.]+')" local/lib*/
+          sudo apt install -y debootstrap gpg qemu-user-binfmt
 
-      - name: Prepare archive
+          keyrings="$(realpath keyrings)"
+
+          cd ${{ runner.temp }}
+
+          if [ '${{ matrix.distro }}' = 'debian' ]
+          then
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/debian-ports-2019.gpg" --force-check-sig ${{ matrix.suite }} sysroot http://snapshot.debian.org/archive/debian-ports/20190901T052020Z
+          elif [ '${{ matrix.distro }}' = 'raspbian' ]
+          then
+            sudo apt install -y curl
+            if curl --retry 5 -fIL http://raspbian.raspberrypi.org/raspbian/dists/${{ matrix.suite }}/InRelease
+            then
+              repo=http://raspbian.raspberrypi.org/raspbian
+            else
+              repo=http://legacy.raspbian.org/raspbian
+            fi
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/raspbian.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+          elif [ '${{ matrix.distro }}' = 'ubuntu' ]
+          then
+            if [ '${{ matrix.cpu-family }}' = 'x86' ] || [ '${{ matrix.cpu-family }}' = 'x86_64' ]
+            then
+              repo=http://archive.ubuntu.com/ubuntu
+            else
+              repo=http://ports.ubuntu.com/ubuntu-ports
+            fi
+            if [ '${{ matrix.suite }}' = 'xenial' ] || [ '${{ matrix.suite }}' = 'bionic' ]
+            then
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+              sudo cp "$keyrings/ubuntu-toolchain-r.gpg" sysroot/
+              echo "deb $repo ${{ matrix.suite }}-updates main" | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+              echo 'deb [signed-by=/ubuntu-toolchain-r.gpg] http://ppa.launchpad.net/ubuntu-toolchain-r/test/ubuntu ${{ matrix.suite }} main' | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+            else
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+            fi
+          fi
+
+          fs_spec=$(od -N 32 -x /dev/urandom | cut -b 9- | tr -d ' \n') # 64 random lowercase hexadecimal digits
+          sudo mount -t devtmpfs $fs_spec sysroot/dev
+          sudo mount -t devpts $fs_spec sysroot/dev/pts
+          sudo mount -t tmpfs $fs_spec sysroot/dev/shm
+          sudo mount -t proc $fs_spec sysroot/proc
+          sudo mount -t tmpfs $fs_spec sysroot/tmp
+          sudo mount -t sysfs $fs_spec sysroot/sys
+          sudo rm -f sysroot/etc/resolv.conf
+          sudo cp /etc/resolv.conf sysroot/etc/
+
+          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -eo pipefail << 'EOF'
+            if [ -f /ubuntu-toolchain-r.gpg ]
+            then
+              apt update
+              apt install -y gcc-9 g++-9
+            fi
+            find /lib /usr/include /usr/lib -type l -exec ln -srf {} {} \; # Convert absolute symbolic links into relative symbolic links so that they still work after we exit the chroot jail
+          EOF
+
+          grep "^$fs_spec " /proc/mounts | cut -d ' ' -f 2 | sort -r | tr '\n' '\0' | xargs -0 -n 1 printf '%b\0' | xargs -0 -n 1 sudo umount
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: ${{ matrix.distro }}-${{ matrix.suite }}-${{ matrix.arch_mkxpz }}-
+          restore-keys: ${{ matrix.distro }}-${{ matrix.suite }}-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
         run: |
-          cd build/local
-          cp -r ../../linux/build-${{matrix.arch_mkxpz}}/lib/ruby/3.1.0 .
-          mv ./3.1.0 ./stdlib
-          cp ../../mkxp.json .
-          cp -r ../../scripts .
-          cp ../../assets/LICENSE.mkxp-z-with-https.txt .
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure
+        run: |
+          target=${{ matrix.cpu }}-linux-gnu${{ case(matrix.cpu-family == 'arm', 'eabihf', '') }}
+          abi_flag=
+          if [ '${{ matrix.cpu-family }}' == 'ppc' ] || [ '${{ matrix.cpu-family }}' == 'ppc64' ]
+          then
+            # Ubuntu's version of Clang uses `-mabi=ieeelongdouble` by default,
+            # which causes linker errors with Ubuntu Xenial since the glibc in the sysroot is so old that it only supports `-mabi=ibmlongdouble`.
+            # Newer glibc versions support both `-mabi=ieeelongdouble` and `-mabi=ibmlongdouble`, so this won't cause issues with newer glibc.
+            abi_flag='-mabi=ibmlongdouble'
+          fi
+          if [ -n "$abi_flag" ]
+          then
+            abi_flag=", '$abi_flag'"
+          fi
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'clang', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            c_ld = '$linker'
+            cpp = ['ccache', 'clang++', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            cpp_ld = '$linker'
+            ar = 'llvm-ar'
+            strip = 'llvm-strip'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = '${{ matrix.cpu-family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
+          then
+            arm_neon=auto
+          else
+            arm_neon=disabled
+          fi
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file ${{ runner.temp }}/cross.toml -Darm_neon=$arm_neon --buildtype release -Dstrip=true -Db_lto=true build
+
+      - name: Build
+        id: build
+        run: |
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: ${{ matrix.distro }}-${{ matrix.suite }}-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: mkxp-z.linux.ubuntu.22.04.${{matrix.arch_mkxpz}}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
-          path: build/local
+          name: mkxp-z.linux.${{ matrix.distro }}.${{ matrix.suite }}.${{matrix.arch_mkxpz}}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: build/artifact
 
   build-linux-native-container:
     name: Debian Trixie x86_64
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     container: debian:trixie
     defaults:
       run:
         shell: bash
     steps:
-      - name: Install apt dependencies
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
         run: |
           apt update
-          apt install git wget build-essential cmake meson autoconf automake libtool pkg-config ruby bison xxd zlib1g-dev libbz2-dev xorg-dev libgl1-mesa-dev libasound2-dev libpulse-dev -y
+          apt install -y bison ccache cmake diffutils git make meson ruby
+          apt install -y gcc g++
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
-      - id: short-sha
-        name: Get Git commit hash
-        run: |
-          git config --global --add safe.directory "$(pwd)"
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v4
+      - name: Restore from cache
+        if: false
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            linux/build-x86_64
-            linux/downloads
-          key: lin-debian-trixie-x86_64-${{ hashFiles('linux/Makefile') }}
+          path: ccache
+          key: debian-trixie-x86_64-
+          restore-keys: debian-trixie-x86_64-
 
-      - name: Build everything else
+      - name: Set up ccache
         run: |
-          cd linux
-          make
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
-      - name: Build executable
+      - name: Configure
         run: |
-          source linux/vars.sh
-          meson setup build --bindir=. --prefix=$GITHUB_WORKSPACE/build/local
-          cd build
-          ninja
-          ninja install
+          meson setup --prefix "$(pwd)/build/artifact" --buildtype release -Dstrip=true -Db_lto=true build
 
-      - name: Prepare archive
+      - name: Build
+        id: build
         run: |
-          cd build/local
-          cp -r ../../linux/build-x86_64/lib/ruby/3.1.0 .
-          mv ./3.1.0 ./stdlib
-          cp ../../mkxp.json .
-          cp -r ../../scripts .
-          cp ../../assets/LICENSE.mkxp-z-with-https.txt .
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Save to cache
+        if: false
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: debian-trixie-x86_64-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
         with:
           name: mkxp-z.linux.debian.trixie.x86_64.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
-          path: build/local
+          path: build/artifact
 
   build-linux-cross-container:
     name: Debian Trixie ${{matrix.arch_mkxpz}}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     container: debian:trixie
     defaults:
       run:
         shell: bash
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch_mkxpz: armv6
-            arch_debian: armhf
-            arch_gcc: arm-linux-gnueabihf
-            experimental: false
           - arch_mkxpz: armv7
             arch_debian: armhf
             arch_gcc: arm-linux-gnueabihf
-            experimental: false
+            cache: false
           - arch_mkxpz: armv7-neon
             arch_debian: armhf
             arch_gcc: arm-linux-gnueabihf
-            experimental: false
+            cache: false
           - arch_mkxpz: arm64
             arch_debian: arm64
             arch_gcc: aarch64-linux-gnu
-            experimental: false
+            cache: false
           - arch_mkxpz: power8le
             arch_debian: ppc64el
             arch_gcc: powerpc64le-linux-gnu
-            experimental: false
-          - arch_mkxpz: power9le
-            arch_debian: ppc64el
-            arch_gcc: powerpc64le-linux-gnu
-            experimental: false
+            cache: false
           - arch_mkxpz: s390x
             arch_debian: s390x
             arch_gcc: s390x-linux-gnu
-            experimental: false
+            cache: false
           - arch_mkxpz: riscv64
             arch_debian: riscv64
             arch_gcc: riscv64-linux-gnu
-            # libjxl/highway compatibility issue, TODO check if fixed in later SDL_image.
-            # Also probably an OpenSSL arch name issue, which might be fixed by now.
-            experimental: true
+            cache: false
     steps:
-      - name: Install apt dependencies
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
         run: |
           dpkg --add-architecture ${{matrix.arch_debian}}
           apt update
-          apt install git wget build-essential cmake meson autoconf automake libtool pkg-config ruby bison xxd -y
-          apt install libfontenc-dev:${{matrix.arch_debian}} libfs-dev:${{matrix.arch_debian}} libice-dev:${{matrix.arch_debian}} libsm-dev:${{matrix.arch_debian}} libx11-dev:${{matrix.arch_debian}} libxau-dev:${{matrix.arch_debian}} libxaw7-dev:${{matrix.arch_debian}} libxcomposite-dev:${{matrix.arch_debian}} libxcursor-dev:${{matrix.arch_debian}} libxdamage-dev:${{matrix.arch_debian}} libxdmcp-dev:${{matrix.arch_debian}} libxext-dev:${{matrix.arch_debian}} libxfixes-dev:${{matrix.arch_debian}} libxfont-dev:${{matrix.arch_debian}} libxft-dev:${{matrix.arch_debian}} libxi-dev:${{matrix.arch_debian}} libxinerama-dev:${{matrix.arch_debian}} libxkbfile-dev:${{matrix.arch_debian}} libxmu-dev:${{matrix.arch_debian}} libxmuu-dev:${{matrix.arch_debian}} libxpm-dev:${{matrix.arch_debian}} libxrandr-dev:${{matrix.arch_debian}} libxrender-dev:${{matrix.arch_debian}} libxres-dev:${{matrix.arch_debian}} libxss-dev:${{matrix.arch_debian}} libxt-dev:${{matrix.arch_debian}} libxtst-dev:${{matrix.arch_debian}} libxv-dev:${{matrix.arch_debian}} libxvmc-dev:${{matrix.arch_debian}} libxxf86dga-dev:${{matrix.arch_debian}} libxxf86vm-dev:${{matrix.arch_debian}} x11proto-dev:${{matrix.arch_debian}} xserver-xorg-dev:${{matrix.arch_debian}} xtrans-dev:${{matrix.arch_debian}} -y
-          apt install gcc-${{matrix.arch_gcc}} g++-${{matrix.arch_gcc}} zlib1g-dev:${{matrix.arch_debian}} libbz2-dev:${{matrix.arch_debian}} libgl1-mesa-dev:${{matrix.arch_debian}} libasound2-dev:${{matrix.arch_debian}} libpulse-dev:${{matrix.arch_debian}} -y
+          apt install -y bison ccache cmake diffutils git make meson ruby
+          apt install -y gcc g++
+          apt install -y gcc-${{matrix.arch_gcc}} g++-${{matrix.arch_gcc}}
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
-      - id: short-sha
-        name: Get Git commit hash
-        run: |
-          git config --global --add safe.directory "$(pwd)"
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v4
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            linux/build-${{matrix.arch_mkxpz}}
-            linux/downloads
-          key: lin-debian-trixie-${{matrix.arch_mkxpz}}-${{ hashFiles('linux/Makefile', 'linux/target*', 'linux/toolchain*') }}
+          path: ccache
+          key: debian-trixie-${{ matrix.arch_mkxpz }}-
+          restore-keys: debian-trixie-${{ matrix.arch_mkxpz }}-
 
-      - name: Build everything else
+      - name: Set up ccache
         run: |
-          cd linux
-          source target-${{matrix.arch_mkxpz}}.sh
-          make
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
-      - name: Build executable
+      - name: Configure
         run: |
-          source linux/target-${{matrix.arch_mkxpz}}.sh
-          source linux/vars.sh
-          meson setup --cross-file linux/$ARCH_MESON_TOOLCHAIN build --bindir=. --prefix=$GITHUB_WORKSPACE/build/local
-          cd build
-          ninja
-          ninja install
-          cp "$MKXPZ_PREFIX/lib/$("$ARCH_CONFIGURE-objdump" -p local/mkxp-z* | grep -i NEEDED | grep -Eo 'libruby.so.[0-9\.]+')" local/lib*/
-          cp "/usr/lib/$ARCH_CONFIGURE/$("$ARCH_CONFIGURE-objdump" -p local/lib*/libruby.so* | grep -i NEEDED | grep -Eo 'libcrypt.so.[0-9\.]+')" local/lib*/
+          if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
+          then
+            arm_neon=auto
+          else
+            arm_neon=disabled
+          fi
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file linux/meson-${{ matrix.arch_mkxpz }}.txt -Darm_neon=$arm_neon --buildtype release -Dstrip=true -Db_lto=true build
 
-      - name: Prepare archive
+      - name: Build
+        id: build
         run: |
-          cd build/local
-          cp -r ../../linux/build-${{matrix.arch_mkxpz}}/lib/ruby/3.1.0 .
-          mv ./3.1.0 ./stdlib
-          cp ../../mkxp.json .
-          cp -r ../../scripts .
-          cp ../../assets/LICENSE.mkxp-z-with-https.txt .
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: debian-trixie-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
         with:
           name: mkxp-z.linux.debian.trixie.${{matrix.arch_mkxpz}}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
-          path: build/local
+          path: build/artifact
 
-  build-macos:
-    name: macOS
-    runs-on: macos-latest
+  build-freebsd:
+    name: FreeBSD ${{ matrix.arch }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            cpu-family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+          - arch: amd64
+            cpu-family: x86_64
+            cpu: x86_64
+            endian: little
+            cache: false
+          - arch: armv7
+            cpu-family: arm
+            cpu: armv7
+            endian: little
+            cache: false
+          - arch: i386
+            cpu-family: x86
+            cpu: i386
+            endian: little
+            cache: false
+          - arch: powerpc
+            cpu-family: ppc
+            cpu: powerpc
+            endian: big
+            cache: false
+          - arch: powerpc64
+            cpu-family: ppc64
+            cpu: powerpc64
+            endian: big
+            cache: false
+          - arch: powerpc64le
+            cpu-family: ppc64
+            cpu: powerpc64le
+            endian: little
+            cache: false
+          - arch: powerpcspe
+            cpu-family: ppc
+            cpu: powerpcspe
+            endian: big
+            cache: false
+          - arch: riscv64
+            cpu-family: riscv64
+            cpu: riscv64
+            endian: little
+            cache: false
     steps:
-      - name: Remove pre-existing homebrew packages
-        run: brew remove --force $(brew list)
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y bison ccache cmake diffutils git make meson ruby
+          sudo apt install -y clang lld llvm
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
-      - id: short-sha
-        name: Get Git commit hash
+      - name: Set up sysroot
+        shell: bash
         run: |
-          sha=$(git rev-parse --short=7 HEAD)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          sudo apt install -y bind9-dnsutils curl jq openssl tar zstd
 
-      - name: Restore cache
-        uses: actions/cache@v4
+          protocol=http
+          host=pkg.freebsd.org
+          abi_version=16
+          release=latest
+          checksum="$(realpath freebsd-checksum.py)"
+          mirror_selector="$(realpath freebsd-mirror-selector.py)"
+
+          cd ${{ runner.temp }}
+          pushd .
+
+          python "$mirror_selector" "$protocol" "$host" | while read mirror
+          do
+            echo "FreeBSD mirror: $mirror"
+            repo="${mirror}/FreeBSD:${abi_version}:amd64/${release}"
+
+            popd
+            rm -rf sysroot-download
+            mkdir sysroot-download
+            pushd sysroot-download
+
+            if ! curl --retry 5 -Lo data.pkg "$repo/data.pkg"
+            then
+              continue
+            fi
+            if ! tar -xf data.pkg --zstd
+            then
+              continue
+            fi
+            if ! echo 'b0170035af3acc5f3f3ae1859dc717101b4e6c1d0a794ad554928ca0cbb2f438 *data.pub' | sha256sum -c
+            then
+              continue
+            fi
+            if ! sha256sum -b data | cut -d ' ' -f 1 | tr -d '\n' | openssl dgst -sha256 -verify data.pub -signature data.sig
+            then
+              continue
+            fi
+            query='.packages[] | select(.name == "${{ matrix.arch }}-freebsd-sysroot")'
+            if [ "$(jq -r "$query.abi" data)" != "FreeBSD:${abi_version}:*" ]
+            then
+              continue
+            fi
+            if ! curl --retry 5 -Lo sysroot.pkg "$repo/$(jq -r "$query.repopath" data)"
+            then
+              continue
+            fi
+            if ! python "$checksum" "$(jq -r "$query.sum" data)" sysroot.pkg
+            then
+              continue
+            fi
+
+            tar -xf sysroot.pkg --zstd
+            dir="$(realpath usr/local/freebsd-sysroot/${{ matrix.arch }})"
+            popd
+            mv "$dir" sysroot
+            pushd .
+            break
+          done
+
+          popd
+
+          if [ ! -d sysroot ]
+          then
+            echo '::error::Failed to download the sysroot'
+            exit 1
+          fi
+
+          version=$(printf '#include <sys/param.h>\n__FreeBSD_version\n' | clang "--sysroot=$(realpath sysroot)" -E - | tail -n 1)
+          version_major=$((version / 100000))
+          version_minor=$(((version / 1000) % 100))
+          target="${{ matrix.cpu }}-unknown-freebsd$version_major.$version_minor${{ case(matrix.cpu-family == 'arm', '-gnueabihf', '') }}"
+          echo "Target: $target"
+          echo "target=$target" >> "$GITHUB_ENV"
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            macos/Dependencies/build-macosx-x86_64
-            macos/Dependencies/build-macosx-arm64
-            macos/Dependencies/build-macosx-universal
-            macos/Dependencies/downloads
-          key: mac-${{ hashFiles('macos/Dependencies/*.make', 'macos/Dependencies/*.sh') }}
+          path: ccache
+          key: freebsd-${{ matrix.arch }}-
+          restore-keys: freebsd-${{ matrix.arch }}-
 
-      - name: Install Homebrew tools
+      - name: Set up ccache
         run: |
-          cd macos/Dependencies
-          brew bundle
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
-      - name: Build all dependencies
+      - name: Configure
         run: |
-          cd macos/Dependencies
-          ./setup.sh
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'clang', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target']
+            c_ld = 'lld'
+            cpp = ['ccache', 'clang++', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target']
+            cpp_ld = 'lld'
+            ar = 'llvm-ar'
+            strip = 'llvm-strip'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'freebsd'
+            cpu_family = '${{ matrix.cpu-family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          if [ '${{ matrix.arch }}' = 'amd64' ] || [ '${{ matrix.arch }}' = 'i386' ]
+          then
+            # We get "ld.lld: error: undefined hidden symbol: memcmp" somehow if LTO is enabled
+            lto=false
+          else
+            lto=true
+          fi
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Dstrip=true -Db_lto=$lto build
 
-      - name: Build app
+      - name: Build
+        id: build
         run: |
-          cd macos
-          xcodebuild -project mkxp-z.xcodeproj -configuration "Release" -scheme "Universal" -derivedDataPath "$GITHUB_WORKSPACE/build"
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
 
-      - name: Compress app
-        run: |
-          cd build/Build/Products/Release
-          cp ../../../../assets/LICENSE.mkxp-z-with-https.txt ./Z-universal.app/
-          ditto -c -k --sequesterRsrc --keepParent Z-universal.app Z-universal.app.zip
-
-      - name: Upload archive
-        uses: actions/upload-artifact@v4
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
         with:
-          name: mkxp-z.macos.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
-          path: build/Build/Products/Release/Z-universal.app.zip
+          path: ccache
+          key: freebsd-${{ matrix.arch }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z.freebsd.${{ matrix.arch }}.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: build/artifact
+
+  build-macos:
+    name: macOS ${{ matrix.arch_mkxpz }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: arm64
+            cache: true
+          - arch_mkxpz: x86_64
+            cache: true
+    steps:
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Install dependencies
+        run: |
+          brew install -q bison ccache cmake diffutils git make meson ruby
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: macos-${{ matrix.arch_mkxpz }}-
+          restore-keys: macos-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure
+        run: |
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file macos/meson-${{ matrix.arch_mkxpz }}.txt --buildtype release -Dstrip=true -Db_lto=true build
+
+      - name: Build
+        id: build
+        run: |
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: macos-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifacts
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z-bundle
+          mv build/artifact build/artifact-bundle
+          meson install -C build --no-rebuild --tags mkxp-z
+
+      - name: Upload standalone artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z.macos.${{ matrix.arch_mkxpz }}.standalone.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: build/artifact
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z.macos.${{ matrix.arch_mkxpz }}.app.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: build/artifact-bundle
+
+  build-macos-universal:
+    name: macOS universal
+    runs-on: macos-latest
+    needs: build-macos
+    steps:
+      - uses: benjlevesque/short-sha@v4.0
+        id: short-sha
+        with:
+          length: 7
+
+      - name: Download arm64 standalone artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: mkxp-z.macos.arm64.standalone.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact-arm64
+
+      - name: Download arm64 bundle artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: mkxp-z.macos.arm64.app.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact-bundle-arm64
+
+      - name: Download x86_64 standalone artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: mkxp-z.macos.x86_64.standalone.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact-x86_64
+
+      - name: Download x86_64 bundle artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: mkxp-z.macos.x86_64.app.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact-bundle-x86_64
+
+      - name: Build
+        run: |
+          lipo artifact-arm64/mkxp-z.aarch64 artifact-x86_64/mkxp-z.x86_64 -output mkxp-z.universal -create
+          cp -p -R artifact-arm64/* artifact-x86_64/
+          mv artifact-x86_64 artifact
+          rm artifact/mkxp-z.aarch64
+          rm artifact/mkxp-z.x86_64
+          mv mkxp-z.universal artifact/
+          lipo artifact-bundle-arm64/mkxp-z.aarch64.app/Contents/MacOS/bundle_mkxp-z artifact-bundle-x86_64/mkxp-z.x86_64.app/Contents/MacOS/bundle_mkxp-z -output bundle_mkxp-z -create
+          mv artifact-bundle-arm64/mkxp-z.aarch64.app artifact-bundle-arm64/mkxp-z.universal.app
+          mv artifact-bundle-x86_64/mkxp-z.x86_64.app artifact-bundle-x86_64/mkxp-z.universal.app
+          cp -p -R artifact-bundle-arm64/* artifact-bundle-x86_64/
+          mv artifact-bundle-x86_64 artifact-bundle
+          mv bundle_mkxp-z artifact-bundle/mkxp-z.universal.app/Contents/MacOS/
+
+      - name: Upload standalone artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z.macos.universal.standalone.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z.macos.universal.app.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
+          path: artifact-bundle
 
   build-libretro-stage1:
     name: LR stage 1
@@ -493,11 +1141,8 @@ jobs:
       sha: ${{ steps.short-sha.outputs.sha }}
       artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - id: short-sha
         name: Get Git commit hash
@@ -508,8 +1153,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git curl build-essential automake libtool zip universal-ctags ruby nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y git curl build-essential automake libtool zip universal-ctags ruby
 
       - name: Set up WASI SDK
         run: |
@@ -532,20 +1176,10 @@ jobs:
 
       - id: upload-artifact
         name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            import fs from "fs";
-            process.chdir("libretro/build/libretro-stage1");
-            const artifact = new DefaultArtifactClient();
-            const {id, size} = await artifact.uploadArtifact(
-              "stage1.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ steps.short-sha.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `artifact-id=${id}`);
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage1.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ steps.short-sha.outputs.sha }}
+          path: libretro/build/libretro-stage1
 
   wiiurpxtool:
     name: wiiurpxtool
@@ -554,14 +1188,10 @@ jobs:
     outputs:
       artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           apk update
-          apk add build-base git zlib-dev zlib-static cmake ninja nodejs npm
-          npm install @actions/artifact@4
+          apk add build-base git zlib-dev zlib-static cmake ninja
 
       - name: Build wiiurpxtool
         run: |
@@ -580,19 +1210,10 @@ jobs:
 
       - id: upload-artifact
         name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fs from "fs";
-            process.chdir("wiiurpxtool-ng");
-            const artifact = new DefaultArtifactClient();
-            const {id, size} = await artifact.uploadArtifact(
-              "wiiurpxtool",
-              ["wiiurpxtool"],
-              ".",
-            );
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `artifact-id=${id}`);
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: wiiurpxtool
+          path: wiiurpxtool-ng
 
   build-libretro-windows:
     needs: build-libretro-stage1
@@ -625,7 +1246,8 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -642,29 +1264,48 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ~/cross.ini
-          echo "c = '${{ matrix.arch_gcc }}-gcc'" | tee -a ~/cross.ini
-          echo "cpp = '${{ matrix.arch_gcc }}-g++'" | tee -a ~/cross.ini
-          echo "ar = '${{ matrix.arch_gcc }}-ar'" | tee -a ~/cross.ini
-          echo "cmake = 'cmake'" | tee -a ~/cross.ini
-          echo "[host_machine]" | tee -a ~/cross.ini
-          echo "system = 'windows'" | tee -a ~/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ~/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ~/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ~/cross.ini
+          sed 's/^  //' << EOF | tee -a ~/cross.toml
+            [binaries]
+            c = ['ccache', '${{ matrix.arch_gcc }}-gcc']
+            cpp = ['ccache', '${{ matrix.arch_gcc }}-g++']
+            windres = '${{ matrix.arch_gcc }}-windres'
+            ar = '${{ matrix.arch_gcc }}-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'windows'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
           git config --global --add safe.directory "$(pwd)"
-          CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          ${{ matrix.arch_gcc }}-strip mkxp-z_libretro.dll
-          mv mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ matrix.arch_gcc }}-strip build/mkxp-z_libretro.dll && mv build/mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
         run: |
@@ -690,399 +1331,260 @@ jobs:
         include:
           - arch_mkxpz: armv6
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv6zk+vfpv2
+            cpu-family: arm
+            cpu: armv6zk
             endian: little
+            distro: raspbian
+            suite: bullseye
+            cache: false
           - arch_mkxpz: armv7
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+vfpv3-d16
+            cpu-family: arm
+            cpu: armv7
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: armv7-neon
             arch_debian: armhf
-            arch_llvm: arm-linux-gnueabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+neon
+            cpu-family: arm
+            cpu: armv7
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: arm64
             arch_debian: arm64
-            arch_llvm: aarch64-linux-gnu
-            cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu-family: aarch64
+            cpu: aarch64
             endian: little
-          - arch_mkxpz: power8le
-            arch_debian: ppc64el
-            arch_llvm: powerpc64le-linux-gnu
-            cpu_family: ppc64
-            cpu: power8
-            endian: little
-          - arch_mkxpz: power9le
-            arch_debian: ppc64el
-            arch_llvm: powerpc64le-linux-gnu
-            cpu_family: ppc64
-            cpu: power9
-            endian: little
-          - arch_mkxpz: s390x
-            arch_debian: s390x
-            arch_llvm: s390x-linux-gnu
-            cpu_family: s390x
-            cpu: z196
-            endian: big
-          - arch_mkxpz: x86
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: i386
             arch_debian: i386
-            arch_llvm: i386-linux-gnu
-            cpu_family: x86
+            cpu-family: x86
             cpu: i386
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: powerpc
+            arch_debian: powerpc
+            cpu-family: ppc
+            cpu: powerpc
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: ppc64
+            arch_debian: ppc64
+            cpu-family: ppc64
+            cpu: powerpc64
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: power8le
+            arch_debian: ppc64el
+            cpu-family: ppc64
+            cpu: powerpc64le
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: riscv64
+            arch_debian: riscv64
+            cpu-family: riscv64
+            cpu: riscv64
+            endian: little
+            distro: ubuntu
+            suite: jammy
+            cache: false
+          - arch_mkxpz: s390x
+            arch_debian: s390x
+            cpu-family: s390x
+            cpu: s390x
+            endian: big
+            distro: ubuntu
+            suite: xenial
+            cache: false
           - arch_mkxpz: x86_64
             arch_debian: amd64
-            arch_llvm: x86_64-linux-gnu
-            cpu_family: x86_64
+            cpu-family: x86_64
             cpu: x86_64
             endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y qemu-user-static binfmt-support git build-essential clang llvm meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y ccache cmake git meson
+          if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
+          then
+            # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
+            linker=mold
+            sudo apt install -y clang llvm mold
+          else
+            linker=lld
+            sudo apt install -y clang lld llvm
+          fi
+          echo "linker=$linker" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
       - name: Set up sysroot
         run: |
+          sudo apt install -y debootstrap gpg qemu-user-binfmt
+
+          keyrings="$(realpath keyrings)"
+
           cd ${{ runner.temp }}
-          mkdir sysroot
-          curl -Lo sysroot.tar.xz https://cloud-images.ubuntu.com/xenial/current/xenial-server-cloudimg-${{ matrix.arch_debian }}-root.tar.xz
-          tar -xJf sysroot.tar.xz -C sysroot --exclude 'dev/*'
 
-          touch sysroot/dev/full
-          touch sysroot/dev/null
-          touch sysroot/dev/random
-          touch sysroot/dev/urandom
-          touch sysroot/dev/zero
-          sudo mount --bind /dev/full sysroot/dev/full
-          sudo mount --bind /dev/null sysroot/dev/null
-          sudo mount --bind /dev/random sysroot/dev/random
-          sudo mount --bind /dev/urandom sysroot/dev/urandom
-          sudo mount --bind /dev/zero sysroot/dev/zero
-          chmod 777 sysroot/tmp/
-          rm -f sysroot/etc/resolv.conf
-          cp /etc/resolv.conf sysroot/etc/
+          if [ '${{ matrix.distro }}' = 'debian' ]
+          then
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/debian-ports-2019.gpg" --force-check-sig ${{ matrix.suite }} sysroot http://snapshot.debian.org/archive/debian-ports/20190901T052020Z
+          elif [ '${{ matrix.distro }}' = 'raspbian' ]
+          then
+            sudo apt install -y curl
+            if curl --retry 5 -fIL http://raspbian.raspberrypi.org/raspbian/dists/${{ matrix.suite }}/InRelease
+            then
+              repo=http://raspbian.raspberrypi.org/raspbian
+            else
+              repo=http://legacy.raspbian.org/raspbian
+            fi
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/raspbian.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+          elif [ '${{ matrix.distro }}' = 'ubuntu' ]
+          then
+            if [ '${{ matrix.cpu-family }}' = 'x86' ] || [ '${{ matrix.cpu-family }}' = 'x86_64' ]
+            then
+              repo=http://archive.ubuntu.com/ubuntu
+            else
+              repo=http://ports.ubuntu.com/ubuntu-ports
+            fi
+            if [ '${{ matrix.suite }}' = 'xenial' ] || [ '${{ matrix.suite }}' = 'bionic' ]
+            then
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+              sudo cp "$keyrings/ubuntu-toolchain-r.gpg" sysroot/
+              echo "deb $repo ${{ matrix.suite }}-updates main" | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+              echo 'deb [signed-by=/ubuntu-toolchain-r.gpg] http://ppa.launchpad.net/ubuntu-toolchain-r/test/ubuntu ${{ matrix.suite }} main' | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+            else
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+            fi
+          fi
 
-          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -e -c '
-            add-apt-repository -y ppa:ubuntu-toolchain-r/test
-            apt update
-            apt install -y gcc-9 g++-9
-            cp /usr/lib/${{ matrix.arch_llvm }}/libm.so /usr/lib/${{ matrix.arch_llvm }}/libm.a
-          '
+          fs_spec=$(od -N 32 -x /dev/urandom | cut -b 9- | tr -d ' \n') # 64 random lowercase hexadecimal digits
+          sudo mount -t devtmpfs $fs_spec sysroot/dev
+          sudo mount -t devpts $fs_spec sysroot/dev/pts
+          sudo mount -t tmpfs $fs_spec sysroot/dev/shm
+          sudo mount -t proc $fs_spec sysroot/proc
+          sudo mount -t tmpfs $fs_spec sysroot/tmp
+          sudo mount -t sysfs $fs_spec sysroot/sys
+          sudo rm -f sysroot/etc/resolv.conf
+          sudo cp /etc/resolv.conf sysroot/etc/
 
-      - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -eo pipefail << 'EOF'
+            if [ -f /ubuntu-toolchain-r.gpg ]
+            then
+              apt update
+              apt install -y gcc-9 g++-9
+            fi
+            find /lib /usr/include /usr/lib -type l -exec ln -srf {} {} \; # Convert absolute symbolic links into relative symbolic links so that they still work after we exit the chroot jail
+          EOF
+
+          grep "^$fs_spec " /proc/mounts | cut -d ' ' -f 2 | sort -r | tr '\n' '\0' | xargs -0 -n 1 printf '%b\0' | xargs -0 -n 1 sudo umount
 
       - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
-
-      - name: Configure core
-        run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ runner.temp }}/sysroot']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "sys_root = '${{ runner.temp }}/sysroot'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo '--------------------------------------------------------------------------------'
-          # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
-          if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
-          then
-            lto=false
-          else
-            lto=true
-          fi
-          if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
-          then
-            neon=true
-          else
-            neon=false
-          fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Dneon=$neon -Dlibretro=true -Dlibretro_save_states=true
-
-      - name: Build core
-        run: |
-          mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          llvm-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
-
-      - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.linux-gnu.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
-
-  build-libretro-linux-musl:
-    needs: build-libretro-stage1
-    name: LR Alpine Linux ${{ matrix.arch_mkxpz }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch_mkxpz: armv6
-            arch_alpine: armhf
-            arch_llvm: armv6-alpine-linux-musleabihf
-            cpu_family: arm
-            cpu: generic-armv6zk+vfpv2
-            endian: little
-          - arch_mkxpz: armv7
-            arch_alpine: armv7
-            arch_llvm: armv7-alpine-linux-musleabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+vfpv3-d16
-            endian: little
-          - arch_mkxpz: armv7-neon
-            arch_alpine: armv7
-            arch_llvm: armv7-alpine-linux-musleabihf
-            cpu_family: arm
-            cpu: generic-armv7-a+neon
-            endian: little
-          - arch_mkxpz: arm64
-            arch_alpine: aarch64
-            arch_llvm: aarch64-alpine-linux-musl
-            cpu_family: aarch64
-            cpu: generic-armv8-a
-            endian: little
-          - arch_mkxpz: loongarch64
-            arch_alpine: loongarch64
-            arch_llvm: loongarch64-alpine-linux-musl
-            cpu_family: loongarch64
-            cpu: 3a5000
-            endian: little
-          - arch_mkxpz: power8le
-            arch_alpine: ppc64le
-            arch_llvm: powerpc64le-alpine-linux-musl
-            cpu_family: ppc64
-            cpu: power8
-            endian: little
-          - arch_mkxpz: power9le
-            arch_alpine: ppc64le
-            arch_llvm: powerpc64le-alpine-linux-musl
-            cpu_family: ppc64
-            cpu: power9
-            endian: little
-          - arch_mkxpz: riscv64
-            arch_alpine: riscv64
-            arch_llvm: riscv64-alpine-linux-musl
-            cpu_family: riscv64
-            cpu: rv64gc
-            endian: little
-          - arch_mkxpz: s390x
-            arch_alpine: s390x
-            arch_llvm: s390x-alpine-linux-musl
-            cpu_family: s390x
-            cpu: z196
-            endian: big
-          - arch_mkxpz: x86
-            arch_alpine: x86
-            arch_llvm: i586-alpine-linux-musl
-            cpu_family: x86
-            cpu: i586
-            endian: little
-          - arch_mkxpz: x86_64
-            arch_alpine: x86_64
-            arch_llvm: x86_64-alpine-linux-musl
-            cpu_family: x86_64
-            cpu: x86_64
-            endian: little
-    steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
-      - name: Install dependencies
-        run: |
-          sudo apt update
-          sudo apt install -y git build-essential clang llvm meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
-
-      - name: Set up sysroot
-        id: sysroot
-        uses: jirutka/setup-alpine@v1
+        uses: actions/download-artifact@v8
         with:
-          arch: ${{ matrix.arch_alpine }}
-          branch: latest-stable
-          packages: build-base
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
 
-      - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
 
-      - name: Download stage 1
+      - name: Set up ccache
         run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['clang', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['clang++', '--target=${{ matrix.arch_llvm }}', '--sysroot=${{ steps.sysroot.outputs.root-path }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp_ld = 'lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "sys_root = '${{ steps.sysroot.outputs.root-path }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_EXE_LINKER_FLAGS_INIT = '-fuse-ld=lld'" | tee -a ${{ runner.temp }}/cross.ini
-          echo '--------------------------------------------------------------------------------'
-          # If architecture is s390x and Clang version is older than 19.1.0, disable LTO due to https://github.com/llvm/llvm-project/issues/61101
-          if [ '${{ matrix.arch_mkxpz }}' = 's390x' ] && (echo "$(clang --version | head -n 1 | sed -e 's/.*clang version * \([0-9.]*\).*/\1/')\n19.1.0" | sort -CV)
+          target=${{ matrix.cpu }}-linux-gnu${{ case(matrix.cpu-family == 'arm', 'eabihf', '') }}
+          abi_flag=
+          if [ '${{ matrix.cpu-family }}' == 'ppc' ] || [ '${{ matrix.cpu-family }}' == 'ppc64' ]
           then
-            lto=false
-          else
-            lto=true
+            # Ubuntu's version of Clang uses `-mabi=ieeelongdouble` by default,
+            # which causes linker errors with Ubuntu Xenial since the glibc in the sysroot is so old that it only supports `-mabi=ibmlongdouble`.
+            # Newer glibc versions support both `-mabi=ieeelongdouble` and `-mabi=ibmlongdouble`, so this won't cause issues with newer glibc.
+            abi_flag='-mabi=ibmlongdouble'
           fi
+          if [ -n "$abi_flag" ]
+          then
+            abi_flag=", '$abi_flag'"
+          fi
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'clang', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            c_ld = '$linker'
+            cpp = ['ccache', 'clang++', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            cpp_ld = '$linker'
+            ar = 'llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = '${{ matrix.cpu-family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
           if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
           then
-            neon=true
+            arm_neon=auto
           else
-            neon=false
+            arm_neon=disabled
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=$lto -Dneon=$neon -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          llvm-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.linux-musl.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
-
-  build-libretro-linux-opendingux:
-    needs: build-libretro-stage1
-    name: LR OpenDingux ${{ matrix.target }}
-    runs-on: ubuntu-latest
-    container:
-      image: reallibretroretroarch/libretro-build-dingux:${{ matrix.tag }}
-      options: -u root
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: gcw0
-            tag: odbeta
-            strip: /opt/gcw0-toolchain/usr/bin/mipsel-gcw0-linux-uclibc-strip
-          - target: miyoo
-            tag: latest
-            strip: /opt/miyoo/usr/bin/arm-linux-strip
-          - target: retrofw
-            tag: odbeta
-            strip: /opt/retrofw-toolchain/usr/bin/mipsel-linux-strip
-    steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
-      - name: Install dependencies
-        shell: bash
-        run: |
-          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
-          bash ~/Miniforge3.sh -b -p ~/miniforge3
-          source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git meson cmake
-          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
-          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
-
-      - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
-
-      - name: Download stage 1
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
-
-      - name: Configure core
-        run: |
-          git config --global --add safe.directory "$(pwd)"
-          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-${{ matrix.target }}.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
-
-      - name: Build core
-        run: |
-          mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          ${{ matrix.strip }} mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ~/dist/mkxp-z_libretro.so
-
-      - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir(process.env.HOME + "/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.linux-opendingux.${{ matrix.target }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.linux-gnu.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-android:
     needs: build-libretro-stage1
@@ -1093,38 +1595,39 @@ jobs:
       matrix:
         include:
           - arch_mkxpz: armv7
-            arch_llvm: armv7a-linux-androideabi21
+            arch_llvm: armv7a-linux-androideabi24
             arch_cmake: armv7-a
             cpu_family: arm
-            cpu: generic-armv7-a
+            cpu: armv7
             endian: little
+            cache: false
           - arch_mkxpz: arm64
             arch_llvm: aarch64-linux-android21
             arch_cmake: aarch64
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
+            cache: false
           - arch_mkxpz: x86
-            arch_llvm: i686-linux-android21
+            arch_llvm: i686-linux-android24
             arch_cmake: i686
             cpu_family: x86
             cpu: i686
             endian: little
+            cache: false
           - arch_mkxpz: x86_64
             arch_llvm: x86_64-linux-android21
             arch_cmake: x86_64
             cpu_family: x86_64
             cpu: x86_64
             endian: little
+            cache: false
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential llvm meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
 
       - id: ndk
         name: Set up Android NDK
@@ -1134,70 +1637,88 @@ jobs:
           add-to-path: false
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-android-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
         run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'android'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[cmake]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "CMAKE_SYSTEM_PROCESSOR = '${{ matrix.arch_cmake }}'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']
+            ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'android'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+            [cmake]
+            CMAKE_SYSTEM_PROCESSOR = '${{ matrix.arch_cmake }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          llvm-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.android.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.android.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-webos:
     needs: build-libretro-stage1
     name: LR webOS
     runs-on: ubuntu-latest
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
 
       - name: Set up webOS SDK
         run: |
@@ -1208,54 +1729,75 @@ jobs:
           rm ${{ runner.temp }}/webos-sdk.tar.gz
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: false
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-webos-
+          restore-keys: libretro-webos-
+
+      - name: Set up ccache
         run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'linux'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = 'arm'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = 'generic-armv7-a+neon'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = 'little'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc']
+            cpp = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++']
+            ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = 'arm'
+            cpu = 'generic-armv7-a+neon'
+            endian = 'little'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dstatic_libstdcpp=true -Dneon=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=auto -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip mkxp-z_libretro.so
-          mv mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-webos-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.webos.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.webos.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-darwin:
     needs: build-libretro-stage1
@@ -1272,8 +1814,9 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-macos11.0 # macOS 11 is the first version of macOS with support for 64-bit ARM
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
+            cache: false
           - system_name: macOS
             system_mkxpz: macos
             sdk: macosx
@@ -1283,6 +1826,7 @@ jobs:
             cpu_family: x86_64
             cpu: x86_64
             endian: little
+            cache: false
           - system_name: iOS
             system_mkxpz: ios
             sdk: iphoneos
@@ -1290,8 +1834,9 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-ios10.0 # iOS 10 is the first version of iOS with support for 64-bit ARM
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
+            cache: false
           - system_name: tvOS
             system_mkxpz: tvos
             sdk: appletvos
@@ -1299,67 +1844,86 @@ jobs:
             arch_mkxpz: arm64
             arch_llvm: arm64-apple-tvos9.0 # tvOS 9 is the first version of tvOS with support for installing apps
             cpu_family: aarch64
-            cpu: generic-armv8-a
+            cpu: aarch64
             endian: little
+            cache: false
     steps:
-      - name: Expose Actions environment
-        uses: crazy-max/ghaction-github-runtime@v3
-
       - name: Install dependencies
         run: |
-          brew uninstall -f --ignore-dependencies git meson cmake node
-          brew install -q git meson cmake node
-          npm install @actions/artifact@4 fast-glob@3
+          brew install -q ccache cmake git meson
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-darwin-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
         run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = ['xcrun', '--sdk', '${{ matrix.sdk }}', 'clang++', '--target=${{ matrix.arch_llvm }}']" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'ar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'darwin'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = '${{ matrix.cpu_family }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = '${{ matrix.cpu }}'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = '${{ matrix.endian }}'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objc = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objcpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            ar = 'ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'darwin'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
           echo '--------------------------------------------------------------------------------'
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          strip -x mkxp-z_libretro.dylib
-          mv mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && strip -x build/mkxp-z_libretro.dylib && mv build/mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.${{ matrix.system_mkxpz }}.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.${{ matrix.system_mkxpz }}.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-emscripten:
     needs: build-libretro-stage1
@@ -1370,16 +1934,16 @@ jobs:
       matrix:
         include:
           - threading: threaded
+            cache: false
           - threading: unthreaded
+            cache: false
     steps:
-      - name: Expose Actions environment
-        uses: white-axe/expose-actions-environment@v1
-
       - name: Install dependencies
         run: |
           sudo apt update
-          sudo apt install -y git build-essential meson cmake jq nodejs npm
-          npm install @actions/artifact@4 fast-glob@3
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+          sudo apt install -y curl jq
 
       - name: Set up Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
@@ -1387,32 +1951,45 @@ jobs:
           version: 4.0.8
 
       - name: Checkout repository
-        uses: taiki-e/checkout-action@v1
+        uses: actions/checkout@v7
 
       - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-
+          restore-keys: libretro-emscripten-${{ matrix.threading }}-
+
+      - name: Set up ccache
         run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            const artifact = new DefaultArtifactClient();
-            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
-              path: "libretro/build/libretro-stage1",
-            });
-          '
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
 
       - name: Configure core
         run: |
-          echo "[binaries]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "c = 'emcc'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpp = 'em++'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "ar = 'emar'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake = 'cmake'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[host_machine]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "system = 'emscripten'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu_family = 'wasm32'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cpu = 'wasm32'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "endian = 'little'" | tee -a ${{ runner.temp }}/cross.ini
-          echo "[properties]" | tee -a ${{ runner.temp }}/cross.ini
-          echo "cmake_toolchain_file = '$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake'" | tee -a ${{ runner.temp }}/cross.ini
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'emcc']
+            cpp = ['ccache', 'em++']
+            ar = 'emar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'emscripten'
+            cpu_family = 'wasm32'
+            cpu = 'wasm32'
+            endian = 'little'
+            [properties]
+            cmake_toolchain_file = '$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake'
+          EOF
           echo '--------------------------------------------------------------------------------'
           if [ '${{ matrix.threading }}' = 'threaded' ]
           then
@@ -1420,14 +1997,31 @@ jobs:
           else
             threaded=false
           fi
-          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.ini --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
 
       - name: Build core
+        id: build
         run: |
           mkdir ${{ runner.temp }}/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ${{ runner.temp }}
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ${{ runner.temp }}) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1447,18 +2041,10 @@ jobs:
           mv mkxp-z_libretro.js ${{ runner.temp }}/dist/mkxp-z_libretro.js
 
       - name: Upload artifact
-        run: |
-          node --input-type=module -e '
-            import {DefaultArtifactClient} from "@actions/artifact";
-            import fg from "fast-glob";
-            process.chdir("${{ runner.temp }}/dist");
-            const artifact = new DefaultArtifactClient();
-            await artifact.uploadArtifact(
-              "mkxp-z_libretro.emscripten.${{ matrix.threading }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
-              fg.globSync("**"),
-              ".",
-            );
-          '
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.emscripten.${{ matrix.threading }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
 
   build-libretro-ps3:
     needs: build-libretro-stage1
@@ -1477,7 +2063,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1494,17 +2082,34 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps3.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1546,7 +2151,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1563,17 +2170,34 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-3ds.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1616,7 +2240,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1633,17 +2259,34 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-vita.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1690,7 +2333,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1729,17 +2374,34 @@ jobs:
           fi
           wiiurpxtool
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-wiiu.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1777,9 +2439,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          apk add git jq curl python3 gcc g++ ninja nodejs npm
+          apk add ccache git python3
           python3 -m ensurepip
-          python3 -m pip install meson cmake
+          python3 -m pip install cmake meson
+          apk add curl jq
+          apk add npm nodejs
           npm install @actions/artifact@4 fast-glob@3
 
       - name: Checkout repository
@@ -1795,17 +2459,34 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps4.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - name: Build frontend
         run: |
@@ -1849,7 +2530,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 
@@ -1866,17 +2549,34 @@ jobs:
             });
           '
 
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
       - name: Configure core
         run: |
           git config --global --add safe.directory "$(pwd)"
           CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-switch.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
 
       - name: Build core
+        id: build
         run: |
           mkdir ~/dist
-          cd build
-          CLICOLOR_FORCE=1 ninja -v
-          mv mkxp-z_libretro.a ~/dist/libretro_libnx.a
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~/dist/libretro_libnx.a) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
 
       - id: upload-artifact
         name: Upload artifact
@@ -1919,7 +2619,9 @@ jobs:
           curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
           bash ~/Miniforge3.sh -b -p ~/miniforge3
           source ~/miniforge3/etc/profile.d/conda.sh
-          conda install -y nodejs=22 git jq meson cmake
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
           PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
           echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
 

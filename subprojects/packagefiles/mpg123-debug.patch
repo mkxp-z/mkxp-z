@@ -8,7 +8,7 @@
  // Used for debugging and warning messages.
 -#include <stdio.h>
 -#define debug_print(t, s, ...) fprintf(stderr, DBGPRFX "[" __FILE__ ":%s():%i] " t ": " s "\n", __func__, __LINE__, __VA_ARGS__)
-+#include "../../../libretro-common/include/libretro.h"
++#include <libretro.h>
 +extern retro_log_printf_t mkxp_retro_log_printf;
 +#define _LOG_PRINTF_DETAIL2(x) #x
 +#define _LOG_PRINTF_DETAIL(x) _LOG_PRINTF_DETAIL2(x)

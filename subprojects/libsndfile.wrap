@@ -1,5 +1,20 @@
-[wrap-git]
-url = https://github.com/libsndfile/libsndfile
-revision = 1.2.2
-depth = 1
-diff_files = libsndfile-deps.patch, libsndfile-int32.patch, libsndfile-ssize.patch, libsndfile-time.patch
+[wrap-file]
+directory = libsndfile-1.2.2
+source_url = https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz
+source_filename = libsndfile-1.2.2.tar.xz
+source_hash = 3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e
+patch_filename = libsndfile_1.2.2-2_patch.zip
+patch_url = https://wrapdb.mesonbuild.com/v2/libsndfile_1.2.2-2/get_patch
+patch_hash = 47c69c9bdd3d3b2a3ca3834f7288f2527cbc399c15a13705a182b221942aa3a5
+source_fallback_url = https://github.com/mesonbuild/wrapdb/releases/download/libsndfile_1.2.2-2/libsndfile-1.2.2.tar.xz
+wrapdb_version = 1.2.2-2
+diff_files =
+    libsndfile-int32.patch,
+    libsndfile-mp3lame.patch,
+    libsndfile-ssize.patch,
+    libsndfile-time.patch,
+    libsndfile-vorbisenc.patch,
+    end-of-diff-files.patch
+
+[provide]
+sndfile = libsndfile_dep

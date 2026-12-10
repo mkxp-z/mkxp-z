@@ -21,8 +21,6 @@
 
 #include "alstream.h"
 
-#include "mkxp-polyfill.h" // snprintf
-
 #include "sharedstate.h"
 #include "sharedmidistate.h"
 #include "eventthread.h"

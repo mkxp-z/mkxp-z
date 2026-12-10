@@ -1,5 +1,30 @@
-[wrap-git]
-url = https://github.com/kcat/openal-soft
-revision = 1.24.3
-depth = 1
-diff_files = openal-soft-0001-no-exceptions.patch, openal-soft-android-log.patch, openal-soft-atomic.patch, openal-soft-buildtype.patch, openal-soft-c11.patch, openal-soft-constexpr.patch, openal-soft-emscripten-pthread.patch, openal-soft-emscripten-setschedparam.patch, openal-soft-emscripten-symbol-conflict.patch, openal-soft-event-thread.patch, openal-soft-filesystem.patch, openal-soft-flockfile.patch, openal-soft-gcc7.patch, openal-soft-int32.patch, openal-soft-mkxp-polyfill.patch, openal-soft-null.patch, openal-soft-pic.patch
+[wrap-file]
+directory = openal-soft-1.24.3
+source_url = https://github.com/kcat/openal-soft/archive/refs/tags/1.24.3.tar.gz
+source_filename = openal-soft-1.24.3.tar.gz
+source_hash = 7e1fecdeb45e7f78722b776c5cf30bd33934b961d7fd2a11e0494e064cc631ce
+source_fallback_url = https://github.com/mesonbuild/wrapdb/releases/download/openal-soft_1.24.3-2/openal-soft-1.24.3.tar.gz
+patch_filename = openal-soft_1.24.3-2_patch.zip
+patch_url = https://wrapdb.mesonbuild.com/v2/openal-soft_1.24.3-2/get_patch
+patch_hash = 6642f3f3321f3d00633547e3abc06657ca4e22124b6593da7bddd4d9593ccc2b
+wrapdb_version = 1.24.3-2
+diff_files =
+    openal-soft-0001-no-exceptions.patch,
+    openal-soft-atomic.patch,
+    openal-soft-constexpr.patch,
+    openal-soft-cpp-standard.patch,
+    openal-soft-emscripten-setschedparam.patch,
+    openal-soft-emscripten-symbol-conflict.patch,
+    openal-soft-event-thread.patch,
+    openal-soft-filesystem.patch,
+    openal-soft-gcc7.patch,
+    openal-soft-info.patch,
+    openal-soft-int32.patch,
+    openal-soft-mkxp-polyfill.patch,
+    openal-soft-null.patch,
+    openal-soft-partial-dependency.patch,
+    openal-soft-simd.patch,
+    end-of-diff-files.patch
+
+[provide]
+dependency_names = openal

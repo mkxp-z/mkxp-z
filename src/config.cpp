@@ -188,7 +188,7 @@ void Config::read(int argc, char *argv[], int forceRgssVersion) {
         {"bitmapSmoothScalingDown", 0},
         {"smoothScalingMipmaps", false},
         {"bicubicSharpness", 100},
-#ifdef MKXPZ_SSL
+#ifdef MKXPZ_HAVE_EXTRA_SHADERS
         {"xbrzScalingFactor", 1.},
 #endif
         {"enableHires", false},
@@ -203,11 +203,7 @@ void Config::read(int argc, char *argv[], int forceRgssVersion) {
         {"frameSkip", false},
         {"syncToRefreshrate", false},
         {"solidFonts", json::array({})},
-#if defined(__APPLE__) && defined(__aarch64__)
-        {"preferMetalRenderer", true},
-#else
-        {"preferMetalRenderer", false},
-#endif
+        {"renderer", 0},
 #ifdef MKXPZ_RETRO
 #ifdef __DEVKITA64__
         {"subImageFix", true},
@@ -347,7 +343,7 @@ void Config::read(int argc, char *argv[], int forceRgssVersion) {
     SET_OPT(bitmapSmoothScalingDown, integer);
     SET_OPT(smoothScalingMipmaps, boolean);
     SET_OPT(bicubicSharpness, integer);
-#ifdef MKXPZ_SSL
+#ifdef MKXPZ_HAVE_EXTRA_SHADERS
     SET_OPT(xbrzScalingFactor, integer);
 #endif
     SET_OPT(enableHires, boolean);
@@ -364,9 +360,7 @@ void Config::read(int argc, char *argv[], int forceRgssVersion) {
     for (std::string & solidFont : solidFonts)
         std::transform(solidFont.begin(), solidFont.end(), solidFont.begin(),
             [](unsigned char c) { return std::tolower(c); });
-#ifdef __APPLE__
-    SET_OPT(preferMetalRenderer, boolean);
-#endif
+    SET_OPT(renderer, integer);
     SET_OPT(subImageFix, boolean);
     SET_OPT(enableBlitting, boolean);
     SET_OPT_CUSTOMKEY(integerScaling.active, integerScalingActive, boolean);
@@ -418,12 +412,6 @@ void Config::read(int argc, char *argv[], int forceRgssVersion) {
 #ifndef MKXPZ_RETRO
     // Determine whether to open a console window on... Windows
     winConsole = getEnvironmentBool("MKXPZ_WINDOWS_CONSOLE", editor.debug);
-    
-#ifdef __APPLE__
-    // Determine whether to use the Metal renderer on macOS
-    // Environment variable takes priority over the json setting
-    preferMetalRenderer = isMetalSupported() && getEnvironmentBool("MKXPZ_MACOS_METAL", preferMetalRenderer);
-#endif
     
     // Determine whether to allow manual selection of a game folder on startup
     // Only works on macOS atm, mainly used to test games located outside of the bundle.

@@ -23,23 +23,3 @@
      auto bytes = al::bit_cast<std::array<std::byte,sizeof(T)>>(value);
      std::reverse(bytes.begin(), bytes.end());
      return al::bit_cast<T>(bytes);
---- a/fmt-11.1.1/include/fmt/base.h
-+++ b/fmt-11.1.1/include/fmt/base.h
-@@ -1117,7 +1117,7 @@ using use_formatter =
- 
- template <typename Char, typename T, typename U = remove_const_t<T>>
- auto has_formatter_impl(T* p, buffered_context<Char>* ctx = nullptr)
--    -> decltype(formatter<U, Char>().format(*p, *ctx), std::true_type());
-+    -> decltype(formatter<U, Char>().format(*p, std::declval<buffered_context<Char>>()), std::true_type());
- template <typename Char> auto has_formatter_impl(...) -> std::false_type;
- 
- // T can be const-qualified to check if it is const-formattable.
-@@ -2224,7 +2224,7 @@ template <typename Context> class value {
-   FMT_CONSTEXPR value(const T&, custom_tag) {
-     // Cannot format an argument; to make type T formattable provide a
-     // formatter<T> specialization: https://fmt.dev/latest/api.html#udt.
--    type_is_unformattable_for<T, char_type> _;
-+
-   }
- 
-   // Formats an argument of a custom type, such as a user-defined class.

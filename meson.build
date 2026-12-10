@@ -1,8 +1,23 @@
-project('mkxp-z', 'c', 'cpp', version: '2.4.2', meson_version: '>=1.3.0', default_options: ['cpp_std=c++14', 'buildtype=release'])
+project('mkxp-z', 'c', 'cpp', version: '2.4.2', meson_version: '>=1.4.0')
+if host_machine.system() == 'darwin'
+    add_languages('objc', native: false)
+    add_languages('objcpp', native: false)
+endif
+
+gplv3_features = []
 
 host_system = host_machine.system()
 host_endian = host_machine.endian()
 host_cpu_family = host_machine.cpu_family()
+exe_name = meson.project_name() + '.' + host_machine.cpu()
+
+is_bsd = host_system in ['dragonfly', 'freebsd', 'netbsd', 'openbsd']
+is_unix = is_bsd or host_system in ['linux']
+
+default_system_disabled = get_option('default_system').disabled()
+default_system_enabled = get_option('default_system').enabled()
+
+null_dep = dependency('', required: false)
 
 compilers = {'c': meson.get_compiler('c'), 'cpp': meson.get_compiler('cpp')}
 is_clang = ['armclang', 'clang', 'emscripten', 'llvm'].contains(compilers['cpp'].get_id())
@@ -20,37 +35,78 @@ is_orbisdev = core_is_static and host_cpu_family == 'x86_64'
 # Position-independent code is not supported on some platforms where we need to build a static library, e.g. https://github.com/vitasdk/vita-toolchain/issues/264
 use_pic = is_devkita64 or not core_is_static
 
-if not is_libretro and host_system == 'darwin'
-    error('This Meson project no longer supports macOS. Please use the Xcode project instead.')
-endif
-
-global_sources = []
-global_dependencies = [declare_dependency(sources: vcs_tag(command: ['git', 'rev-parse', '--short=7', 'HEAD'], fallback: 'unknown', input: 'src/git-hash.h.in', output: 'git-hash.h'))]
-global_include_dirs = []
-global_args = []
-global_cpp_args = []
-global_link_args = []
-link_test_args = []
-
-if is_libretro
-    global_cpp_args += '-fno-rtti'
-endif
-
-sizeof = {'void*': compilers['cpp'].sizeof('void*'),
-          'long': compilers['cpp'].sizeof('long')
-         }
-if sizeof['void*'] <= 0
-    error('Failed to detect size of void*')
-endif
-if sizeof['long'] <= 0
-    error('Failed to detect size of long')
-endif
-win64 = (sizeof['void*'] != sizeof['long'])
 android_api_level = host_system == 'android' ? compilers['c'].get_define('__ANDROID_API__').to_int() : 0
 android_ndk_root = host_system == 'android' ? run_command(compilers['c'], '-print-file-name=sysroot', check: true).stdout().strip() / '..' / '..' / '..' / '..' / '..'  : ''
 
-global_args += '-DMKXPZ_BUILD_MESON'
-global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
+extra_base_cflags = []
+extra_base_cppflags = []
+
+if host_cpu_family in ['x86', 'x86_64']
+    # Ensure that AT&T assembly syntax is used for all source files except for source files for which we explicitly specify otherwise
+    add_global_arguments(meson.get_compiler('c').first_supported_argument('-masm=att'), language: 'c')
+    extra_base_cflags += meson.get_compiler('c').first_supported_argument('-masm=att')
+    add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-masm=att'), language: 'cpp')
+    extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-masm=att')
+    if host_system == 'darwin'
+        add_global_arguments(meson.get_compiler('objc').first_supported_argument('-masm=att'), language: 'objc')
+        add_global_arguments(meson.get_compiler('objcpp').first_supported_argument('-masm=att'), language: 'objcpp')
+    endif
+endif
+
+# A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
+# so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
+# since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
+if is_libretro and get_option('b_lto') and host_machine.system() not in ['android', 'darwin', 'emscripten']
+    add_global_arguments(meson.get_compiler('c').first_supported_argument('-ffat-lto-objects'), language: 'c')
+    extra_base_cflags += meson.get_compiler('c').first_supported_argument('-ffat-lto-objects')
+    add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects'), language: 'cpp')
+    extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects')
+endif
+
+if is_vitasdk
+    extra_args = [
+        '-mfpu=neon',
+        '-mword-relocations',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
+
+if is_devkitarm
+    extra_args = [
+        '-march=armv6k',
+        '-mtune=mpcore',
+        '-mfloat-abi=hard',
+        '-marm',
+        '-mfpu=vfp',
+        '-mtp=soft',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
+
+if is_devkita64
+    extra_args = [
+        '-march=armv8-a',
+        '-mtune=cortex-a57',
+        '-mtp=soft',
+        '-ftls-model=local-exec',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
 
 have_any_mutex = true
 have_any_thread = true
@@ -60,80 +116,34 @@ have_pthread_mutex = true
 have_std_thread = true
 have_pthread_thread = true
 
-if is_libretro
-    libretro_stage1_path = get_option('libretro_stage1_path')
-
-    global_args += '-DMKXPZ_RETRO'
-    # https://github.com/android/ndk/issues/442
-    if host_system == 'android' and sizeof['void*'] == 4 and android_api_level < 24
-        global_args += '-D_FILE_OFFSET_BITS=32'
-    else
-        global_args += '-D_FILE_OFFSET_BITS=64'
-    endif
-    global_args += '-D_TIME_BITS=64'
-
-    if not get_option('libretro_save_states')
-        global_args += '-DMKXPZ_RETRO_NO_SAVE_STATES'
-    endif
-
-    wasi_target = import('fs').read(libretro_stage1_path / 'ruby/mkxp-sandbox-ruby-target.txt').strip()
-    if wasi_target.endswith('-wasip1') or wasi_target.endswith('-wasip1-threads') or wasi_target.endswith('-wasi') or wasi_target.endswith('-wasi-threads')
-        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
-        global_args += '-DMKXPZ_WASI_VERSION_MINOR=1'
-    elif wasi_target.endswith('-wasip2')
-        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
-        global_args += '-DMKXPZ_WASI_VERSION_MINOR=2'
-    else
-        error('Unsupported WASI target "' + wasi_target + '".')
-    endif
-    message('WASI target: "' + wasi_target + '"')
-else
-    global_args += '-DHAVE_NANOSLEEP'
-endif
-
-if sizeof['void*'] <= 4
-    global_args += '-DMKXPZ_32_BIT_POINTER'
-endif
-
-# A lot of toolchains cannot build a libretro core with LTO enabled without also passing `-ffat-lto-objects`,
-# so enable it for all compilers when building with LTO unless building for Android, Darwin or Emscripten,
-# since toolchains for those platforms are known to support LTO without `-ffat-lto-objects`
-if is_libretro and get_option('b_lto') and host_system != 'android' and host_system != 'darwin' and not is_emscripten and compilers['c'].has_argument('-ffat-lto-objects')
-    global_args += '-ffat-lto-objects'
-endif
-
-if is_vitasdk or (host_cpu_family == 'arm' and get_option('neon') and compilers['c'].has_argument('-mfpu=neon'))
-    global_args += '-mfpu=neon'
-endif
-
-if is_vitasdk
-    global_args += '-mword-relocations'
-endif
-
-if is_devkitarm
-    global_args += '-march=armv6k'
-    global_args += '-mtune=mpcore'
-    global_args += '-mfloat-abi=hard'
-    global_args += '-marm'
-    global_args += '-mfpu=vfp'
-    global_args += '-mtp=soft'
-endif
-
-if is_devkita64
-    global_args += '-march=armv8-a'
-    global_args += '-mtune=cortex-a57'
-    global_args += '-mtp=soft'
-    global_args += '-ftls-model=local-exec'
-endif
+global_sources = []
+global_dependencies = []
+global_include_dirs = []
+global_args = []
+global_cpp_args = []
+global_objc_args = ['-fobjc-arc', '-fobjc-weak']
+global_objcpp_args = []
+global_link_args = []
+link_test_args = []
+c_std = 'gnu11,c11'
+cpp_std = 'gnu++14,c++14'
 
 # The PlayStation 4 toolchain won't link most programs without either `-r` or `-Wl,--gc-sections`
 if is_orbisdev
     link_test_args += '-r'
 endif
 
+mkxp_polyfill_config = configuration_data()
+mkxp_polyfill_includes = []
+
+mkxp_polyfill_config.set('MKXPZ_RETRO', is_libretro)
+
 if is_emscripten
     if get_option('emscripten_threaded')
-        global_args += '-pthread'
+        add_global_arguments(meson.get_compiler('c').first_supported_argument('-pthread'), language: 'c')
+        extra_base_cflags += meson.get_compiler('c').first_supported_argument('-pthread')
+        add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-pthread'), language: 'cpp')
+        extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-pthread')
     else
         have_any_mutex = false
         have_any_thread = false
@@ -145,143 +155,59 @@ if host_endian == 'big'
 endif
 
 if is_emscripten or core_is_static or not compilers['cpp'].compiles('struct E {}; int main() { throw E(); }', name: 'C++ exceptions support check')
-    global_cpp_args += '-fno-exceptions'
-    global_args += '-DMKXPZ_NO_EXCEPTIONS'
+    mkxp_polyfill_config.set('MKXPZ_NO_EXCEPTIONS', true)
     global_args += '-DBOOST_NO_EXCEPTIONS'
 endif
 
-if not compilers['cpp'].has_header_symbol('stdio.h', 'sprintf')
-    global_args += '-DMKXPZ_NO_SPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'snprintf')
-    global_args += '-DMKXPZ_NO_SNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'vsprintf')
-    global_args += '-DMKXPZ_NO_VSPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('stdio.h', 'vsnprintf')
-    global_args += '-DMKXPZ_NO_VSNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::sprintf')
-    global_args += '-DMKXPZ_NO_STD_SPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::snprintf')
-    global_args += '-DMKXPZ_NO_STD_SNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::vsprintf')
-    global_args += '-DMKXPZ_NO_STD_VSPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cstdio', 'std::vsnprintf')
-    global_args += '-DMKXPZ_NO_STD_VSNPRINTF'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::round')
-    global_args += '-DMKXPZ_NO_STD_ROUND'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::lround')
-    global_args += '-DMKXPZ_NO_STD_LROUND'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::copysign')
-    global_args += '-DMKXPZ_NO_STD_COPYSIGN'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::cbrt')
-    global_args += '-DMKXPZ_NO_STD_CBRT'
-endif
-
-if not compilers['cpp'].has_header_symbol('cmath', 'std::log2')
-    global_args += '-DMKXPZ_NO_STD_LOG2'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::to_string')
-    global_args += '-DMKXPZ_NO_STD_TO_STRING'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoi')
-    global_args += '-DMKXPZ_NO_STD_STOI'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stol')
-    global_args += '-DMKXPZ_NO_STD_STOL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoll')
-    global_args += '-DMKXPZ_NO_STD_STOLL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoul')
-    global_args += '-DMKXPZ_NO_STD_STOUL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stoull')
-    global_args += '-DMKXPZ_NO_STD_STOULL'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stof')
-    global_args += '-DMKXPZ_NO_STD_STOF'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stod')
-    global_args += '-DMKXPZ_NO_STD_STOD'
-endif
-
-if not compilers['cpp'].has_header_symbol('string', 'std::stold')
-    global_args += '-DMKXPZ_NO_STD_STOLD'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_SPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'sprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_SNPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'snprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_VSPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'vsprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_VSNPRINTF', not compilers['cpp'].has_header_symbol('stdio.h', 'vsnprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_SPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::sprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_SNPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::snprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_VSPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::vsprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_VSNPRINTF', not compilers['cpp'].has_header_symbol('cstdio', 'std::vsnprintf'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_ROUND', not compilers['cpp'].has_header_symbol('cmath', 'std::round'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_LROUND', not compilers['cpp'].has_header_symbol('cmath', 'std::lround'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_COPYSIGN', not compilers['cpp'].has_header_symbol('cmath', 'std::copysign'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_CBRT', not compilers['cpp'].has_header_symbol('cmath', 'std::cbrt'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_LOG2', not compilers['cpp'].has_header_symbol('cmath', 'std::log2'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_TO_STRING', not compilers['cpp'].has_header_symbol('string', 'std::to_string'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOI', not compilers['cpp'].has_header_symbol('string', 'std::stoi'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOL', not compilers['cpp'].has_header_symbol('string', 'std::stol'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOLL', not compilers['cpp'].has_header_symbol('string', 'std::stoll'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOUL', not compilers['cpp'].has_header_symbol('string', 'std::stoul'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOULL', not compilers['cpp'].has_header_symbol('string', 'std::stoull'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOF', not compilers['cpp'].has_header_symbol('string', 'std::stof'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOD', not compilers['cpp'].has_header_symbol('string', 'std::stod'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_STOLD', not compilers['cpp'].has_header_symbol('string', 'std::stold'))
 
 if not compilers['cpp'].has_header_symbol('mutex', 'std::mutex')
     have_std_mutex = false
-    global_args += '-DMKXPZ_NO_STD_MUTEX'
-
-    if not compilers['cpp'].has_header_symbol('condition_variable', 'std::condition_variable_any')
-        global_args += '-DMKXPZ_NO_STD_CONDITION_VARIABLE_ANY'
-    endif
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_MUTEX', true)
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_CONDITION_VARIABLE_ANY', not compilers['cpp'].has_header_symbol('condition_variable', 'std::condition_variable_any'))
 endif
 
-if not compilers['cpp'].has_header_symbol('mutex', 'std::recursive_mutex')
-    global_args += '-DMKXPZ_NO_STD_RECURSIVE_MUTEX'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_STD_RECURSIVE_MUTEX', not compilers['cpp'].has_header_symbol('mutex', 'std::recursive_mutex'))
 
-if not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_STD_ATOMIC_UINT64_T', not compilers['cpp'].links('''
     #include <atomic>
     int main(void) {
         std::atomic<uint64_t> atom(1);
         atom.store(2, std::memory_order_seq_cst);
         return atom.load(std::memory_order_seq_cst) != 2 || atom.fetch_add(3, std::memory_order_seq_cst) != 2 || atom.load(std::memory_order_seq_cst) != 5;
     }
-''', args: link_test_args, name: 'check for broken std::atomic<uint64_t>')
-    global_args += '-DMKXPZ_NO_STD_ATOMIC_UINT64_T'
-endif
+''', args: link_test_args, name: 'check for broken std::atomic<uint64_t>'))
 
 if not compilers['cpp'].has_header_symbol('thread', 'std::thread')
     have_std_thread = false
-    global_args += '-DMKXPZ_NO_STD_THREAD'
+    mkxp_polyfill_config.set('MKXPZ_NO_STD_THREAD', true)
 endif
 
-if not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::yield')
-    global_args += '-DMKXPZ_NO_STD_THIS_THREAD_YIELD'
-endif
-
-if not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::sleep_for')
-    global_args += '-DMKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR'
-endif
-
-if not compilers['cpp'].has_header_symbol('unistd.h', 'usleep')
-    global_args += '-DMKXPZ_NO_USLEEP'
-endif
-
-if not compilers['cpp'].has_header_symbol('time.h', 'nanosleep')
-    global_args += '-DMKXPZ_NO_NANOSLEEP'
-endif
+mkxp_polyfill_config.set('MKXPZ_NO_STD_THIS_THREAD_YIELD', not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::yield'))
+mkxp_polyfill_config.set('MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR', not compilers['cpp'].has_header_symbol('thread', 'std::this_thread::sleep_for'))
+mkxp_polyfill_config.set('MKXPZ_NO_USLEEP', not compilers['cpp'].has_header_symbol('unistd.h', 'usleep'))
+mkxp_polyfill_config.set('MKXPZ_NO_NANOSLEEP', not compilers['cpp'].has_header_symbol('time.h', 'nanosleep'))
 
 if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links('''
     #include <pthread.h>
@@ -301,14 +227,14 @@ if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links(''
     }
 ''', args: link_test_args, name: 'pthread.h mutex sanity check')
     if is_devkitarm
-        global_args += '-DMKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX'
+        mkxp_polyfill_config.set('MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX', true)
     else
         have_pthread_mutex = false
-        global_args += '-DMKXPZ_NO_PTHREAD_H_MUTEX'
+        mkxp_polyfill_config.set('MKXPZ_NO_PTHREAD_H_MUTEX', true)
     endif
 endif
 
-if host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_SEMAPHORE_H', host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or not compilers['cpp'].links('''
     #include <semaphore.h>
     int main(void) {
         sem_t sem;
@@ -318,11 +244,9 @@ if host_system == 'darwin' or not compilers['cpp'].has_header('semaphore.h') or 
         sem_destroy(&sem);
         return 0;
     }
-''', args: link_test_args, name: 'semaphore.h sanity check')
-    global_args += '-DMKXPZ_NO_SEMAPHORE_H'
-endif
+''', args: link_test_args, name: 'semaphore.h sanity check'))
 
-if not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_DISPATCH_DISPATCH_H', not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'].links('''
     #include <dispatch/dispatch.h>
     int main(void) {
         dispatch_semaphore_t sem;
@@ -332,9 +256,7 @@ if not compilers['cpp'].has_header('dispatch/dispatch.h') or not compilers['cpp'
         dispatch_release(sem);
         return 0;
     }
-''', args: link_test_args, name: 'dispatch/dispatch.h sanity check')
-    global_args += '-DMKXPZ_NO_DISPATCH_DISPATCH_H'
-endif
+''', args: link_test_args, name: 'dispatch/dispatch.h sanity check'))
 
 if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links('''
     #include <pthread.h>
@@ -350,10 +272,10 @@ if not compilers['cpp'].has_header('pthread.h') or not compilers['cpp'].links(''
     }
 ''', args: link_test_args, name: 'pthread.h thread sanity check')
     if is_devkitarm
-        global_args += '-DMKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD'
+        mkxp_polyfill_config.set('MKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD', true)
     else
         have_pthread_thread = false
-        global_args += '-DMKXPZ_NO_PTHREAD_H_THREAD'
+        mkxp_polyfill_config.set('MKXPZ_NO_PTHREAD_H_THREAD', true)
     endif
 endif
 
@@ -365,7 +287,7 @@ if compilers['cpp'].has_header_symbol('stdlib.h', 'posix_memalign') and compiler
         return posix_memalign(&mem, 16, 4);
     }
 ''', args: link_test_args, name: 'posix_memalign sanity check')
-    global_args += '-DMKXPZ_HAVE_POSIX_MEMALIGN'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_POSIX_MEMALIGN', true)
 elif compilers['cpp'].has_header_symbol('malloc.h', '_aligned_malloc') and compilers['cpp'].links('''
     #include <malloc.h>
     int main(void) {
@@ -374,14 +296,14 @@ elif compilers['cpp'].has_header_symbol('malloc.h', '_aligned_malloc') and compi
         return mem == NULL;
     }
 ''', args: link_test_args, name: '_aligned_malloc sanity check')
-    global_args += '-DMKXPZ_HAVE_ALIGNED_MALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_MALLOC', true)
 elif compilers['cpp'].has_header_symbol('stdlib.h', 'aligned_alloc') and compilers['cpp'].links('''
     #include <stdlib.h>
     int main(void) {
         return aligned_alloc(16, 4) == NULL;
     }
 ''', args: link_test_args, name: 'aligned_alloc sanity check')
-    global_args += '-DMKXPZ_HAVE_ALIGNED_ALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_ALLOC', true)
 elif compilers['cpp'].has_header_symbol('cstdlib', 'std::aligned_alloc') and compilers['cpp'].links('''
     #include <cstdlib>
     int main(void) {
@@ -389,7 +311,7 @@ elif compilers['cpp'].has_header_symbol('cstdlib', 'std::aligned_alloc') and com
     }
 ''', args: link_test_args + ['-std=c++17'], name: 'std::aligned_alloc sanity check')
     mkxp_polyfill_needs_cpp17 = true
-    global_args += '-DMKXPZ_HAVE_STD_ALIGNED_ALLOC'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_STD_ALIGNED_ALLOC', true)
 elif compilers['cpp'].links('''
     #include <new>
     int main(void) {
@@ -397,45 +319,37 @@ elif compilers['cpp'].links('''
     }
 ''', args: link_test_args + ['-std=c++17'], name: 'aligned operator new sanity check')
     mkxp_polyfill_needs_cpp17 = true
-    global_args += '-DMKXPZ_HAVE_ALIGNED_OPERATOR_NEW'
+    mkxp_polyfill_config.set('MKXPZ_HAVE_ALIGNED_OPERATOR_NEW', true)
 else
     error('No aligned memory allocation function found.')
 endif
 
-if not compilers['cpp'].has_header_symbol('unistd.h', 'fsync') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_FSYNC', not compilers['cpp'].has_header_symbol('unistd.h', 'fsync') or not compilers['cpp'].links('''
     #include <unistd.h>
     int main(void) {
         return fsync(1);
     }
-''', args: link_test_args, name: 'fsync sanity check')
-    global_args += '-DMKXPZ_NO_FSYNC'
-endif
+''', args: link_test_args, name: 'fsync sanity check'))
 
-if is_orbisdev or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_ISASCII', is_orbisdev or not compilers['cpp'].links('''
     #include <ctype.h>
     #undef isascii
     int isascii(int);
     int main(void) {
         return !isascii('a');
     }
-''', args: link_test_args, name: 'isascii sanity check')
-    global_args += '-DMKXPZ_NO_ISASCII'
-endif
+''', args: link_test_args, name: 'isascii sanity check'))
 
-if is_orbisdev or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_MEMCCPY', is_orbisdev or not compilers['cpp'].links('''
     #include <string.h>
     void *memccpy(void *, const void *, int, size_t);
     char buffer[4];
     int main(void) {
         return !memccpy(buffer, "abc", 'b', 4);
     }
-''', args: link_test_args, name: 'memccpy sanity check')
-    global_args += '-DMKXPZ_NO_MEMCCPY'
-endif
+''', args: link_test_args, name: 'memccpy sanity check'))
 
 if host_system == 'darwin'
-    disable_availability = false
-
     if not compilers['cpp'].compiles('''
         #include <optional>
         int main(void) {
@@ -443,8 +357,8 @@ if host_system == 'darwin'
             return optional.value();
         }
     ''', args: ['-std=c++17'], name: 'check for broken std::bad_optional_access')
-        disable_availability = true
-        global_args += '-DMKXPZ_NO_STD_BAD_OPTIONAL_ACCESS'
+        mkxp_polyfill_needs_cpp17 = true
+        mkxp_polyfill_config.set('MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS', true)
     endif
 
     if not compilers['cpp'].compiles('''
@@ -454,60 +368,49 @@ if host_system == 'darwin'
             return std::get<int>(variant);
         }
     ''', args: ['-std=c++17'], name: 'check for broken std::bad_variant_access')
-        disable_availability = true
-        global_args += '-DMKXPZ_NO_STD_BAD_VARIANT_ACCESS'
-    endif
-
-    if disable_availability
         mkxp_polyfill_needs_cpp17 = true
-        global_args += '-D_LIBCPP_DISABLE_AVAILABILITY'
+        mkxp_polyfill_config.set('MKXPZ_NO_STD_BAD_VARIANT_ACCESS', true)
     endif
 
     if not compilers['cpp'].links('''
         #include <new>
         int main(void) {
-            return operator new[](4, std::align_val_t(16), std::nothrow_t()) == nullptr;
+            return operator new(4, std::align_val_t(16), std::nothrow_t()) == nullptr;
         }
     ''', args: link_test_args + ['-std=c++17'], name: 'aligned operator new sanity check')
         mkxp_polyfill_needs_cpp17 = true
-        global_args += '-DMKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW'
-        global_args += '-faligned-allocation'
+        mkxp_polyfill_config.set('MKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW', true)
+        mkxp_polyfill_includes += '-faligned-allocation'
     endif
 endif
 
-if is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_gettime') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_CLOCK_GETTIME', is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_gettime') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         struct timespec ts;
         clock_gettime(CLOCK_REALTIME, &ts);
         return ts.tv_sec == 0 && ts.tv_nsec == 0;
     }
-''', args: link_test_args, name: 'clock_gettime sanity check')
-    global_args += '-DMKXPZ_NO_CLOCK_GETTIME'
-endif
+''', args: link_test_args, name: 'clock_gettime sanity check'))
 
-if is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_getres') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_CLOCK_GETRES', is_devkitppc or not compilers['cpp'].has_header_symbol('time.h', 'clock_getres') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         struct timespec ts;
         clock_getres(CLOCK_REALTIME, &ts);
         return ts.tv_sec == 0 && ts.tv_nsec == 0;
     }
-''', args: link_test_args, name: 'clock_getres sanity check')
-    global_args += '-DMKXPZ_NO_CLOCK_GETRES'
-endif
+''', args: link_test_args, name: 'clock_getres sanity check'))
 
-if not compilers['cpp'].has_header_symbol('chrono', 'std::chrono::system_clock::now') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW', not compilers['cpp'].has_header_symbol('chrono', 'std::chrono::system_clock::now') or not compilers['cpp'].links('''
     #include <chrono>
     int main(void) {
         std::chrono::time_point<std::chrono::system_clock> now(std::chrono::system_clock::now());
         return std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count() == 0 && std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count() == 0;
     }
-''', args: link_test_args, name: 'std::chrono::system_clock::now sanity check')
-    global_args += '-DMKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW'
-endif
+''', args: link_test_args, name: 'std::chrono::system_clock::now sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_R', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -517,11 +420,9 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_r') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_r sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_R'
-endif
+''', args: link_test_args, name: 'gmtime_r sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -531,11 +432,9 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_s (standard version) sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_S'
-endif
+''', args: link_test_args, name: 'gmtime_s (standard version) sanity check'))
 
-if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
+mkxp_polyfill_config.set('MKXPZ_NO_GMTIME_S_WOE32', is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') or not compilers['cpp'].links('''
     #include <time.h>
     int main(void) {
         time_t timer = 0;
@@ -546,74 +445,64 @@ if is_orbisdev or not compilers['cpp'].has_header_symbol('time.h', 'gmtime_s') o
         }
         return mktime(&buf) != (time_t)-1;
     }
-''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check')
-    global_args += '-DMKXPZ_NO_GMTIME_S_WOE32'
+''', args: link_test_args, name: 'gmtime_s (Windows version) sanity check'))
+
+if compilers['cpp'].compiles('''
+    namespace std {
+        template <class CharT, class Traits, class Allocator> class basic_string;
+    }
+    #include <string>
+''', args: ['-std=c++11'], name: 'check if C++11 basic_string is declared in the std namespace')
+    mkxp_polyfill_config.set('MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '')
+    mkxp_polyfill_config.set('MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '')
+elif compilers['cpp'].compiles('''
+    namespace std {
+        inline namespace __cxx11 {
+            template <class CharT, class Traits, class Allocator> class basic_string;
+        }
+    }
+    #include <string>
+''', args: ['-std=c++11'], name: 'check if C++11 basic_string is declared in the std::__cxx11 namespace')
+    mkxp_polyfill_config.set('MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', 'inline namespace __cxx11 {')
+    mkxp_polyfill_config.set('MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE', '}')
+else
+    error('Failed to detect C++11 basic_string forward declaration style')
 endif
 
-# Enable integer-only mode in FLAC when building with Vita SDK. Otherwise, we get an internal compiler error in FLAC__window_triangle:
-#
-# ../subprojects/flac/src/libFLAC/window.c: In function 'FLAC__window_triangle':
-# ../subprojects/flac/src/libFLAC/window.c:197:1: error: unrecognizable insn:
-#   197 | }
-#       | ^
-# (insn 191 190 192 21 (set (reg:V4SF 443)
-#         (mult:V4SF (reg:V4SF 443)
-#             (reg:V4SF 444))) "../subprojects/flac/src/libFLAC/window.c":189:43 -1
-#      (nil))
-# during RTL pass: vregs
-# ../subprojects/flac/src/libFLAC/window.c:197:1: internal compiler error: in extract_insn, at recog.c:2294
-# Please submit a full bug report,
-# with preprocessed source if appropriate.
-# See <https://gcc.gnu.org/bugs/> for instructions.
-if is_vitasdk
-    global_args += '-DFLAC__INTEGER_ONLY_LIBRARY'
+if compilers['cpp'].compiles('''
+    extern "C" [[noreturn]] void abort(void) noexcept(false);
+    #include <cstdlib>
+''', args: ['-std=c++11'], name: 'check if C++11 abort is declared as noexcept(false)')
+    mkxp_polyfill_config.set10('MKXPZ_ABORT_IS_NOEXCEPT', false)
+elif compilers['cpp'].compiles('''
+    extern "C" [[noreturn]] void abort(void) noexcept(true);
+    #include <cstdlib>
+''', args: ['-std=c++11'], name: 'check if C++11 abort is declared as noexcept(true)')
+    mkxp_polyfill_config.set10('MKXPZ_ABORT_IS_NOEXCEPT', true)
+else
+    error('Failed to detect C++11 abort forward declaration style')
 endif
 
 if is_devkitarm
-    global_args += '-D__DEVKITPRO__'
-    global_args += '-D__DEVKITARM__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITARM__', language: 'c')
+    extra_base_cflags += '-D__DEVKITARM__'
+    add_global_arguments('-D__DEVKITARM__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITARM__'
 endif
 
 if is_devkitppc
-    global_args += '-D__DEVKITPRO__'
-    global_args += '-D__DEVKITPPC__'
-endif
-
-if is_libretro
-    # We need to statically link the C++ standard library (libstdc++/libc++), the compiler runtime library (libgcc/compiler-rt) and libpthread in MSYS2 libretro builds for Windows because those are not part of the operating system
-    if host_system == 'windows'
-        global_link_args += ['-static-libgcc', '-static-libstdc++', '-Wl,-Bstatic', '-lgcc', '-lstdc++', '-lpthread', '-Wl,-Bdynamic']
-    # Android doesn't have a built-in C++ standard library, so we need to statically link against the C++ standard library
-    elif host_system == 'android' or get_option('static_libstdcpp')
-        compilers['cpp'].has_link_argument('-static-libstdc++', required: true)
-        global_link_args += '-static-libstdc++'
-    endif
-
-    # If possible, put all functions and data objects in their own sections to allow the linker to remove dead code
-    if host_system != 'windows'
-        if compilers['c'].has_argument('-ffunction-sections')
-            global_args += '-ffunction-sections'
-        endif
-        if compilers['c'].has_argument('-fdata-sections')
-            global_args += '-fdata-sections'
-        endif
-    endif
-    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--gc-sections')
-        global_link_args += '-Wl,--gc-sections'
-    endif
-
-    # If possible, stop the linker from reexporting the symbols from the static libraries we use (e.g. zlib)
-    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--version-script,' + meson.current_source_dir() / 'libretro/link.T') # Only works with GNU linker and LLVM linker
-        global_link_args += '-Wl,--version-script,' + meson.current_source_dir() / 'libretro/link.T'
-    endif
-elif get_option('static_executable')
-    if host_system == 'windows'
-        # '-static-libgcc', '-static-libstdc++' are here to avoid needing to ship a separate libgcc_s_seh-1.dll on Windows; it still works without those flags if you have the dll.
-        global_link_args += ['-static-libgcc', '-static-libstdc++', '-Wl,-Bstatic', '-lgcc', '-lstdc++', '-lpthread', '-Wl,-Bdynamic']
-    else
-        global_link_args += ['-static-libgcc', '-static-libstdc++']
-    endif
-    global_args += '-DAL_LIBTYPE_STATIC'
+    add_global_arguments('-D__DEVKITPRO__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPRO__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPRO__'
+    add_global_arguments('-D__DEVKITPPC__', language: 'c')
+    extra_base_cflags += '-D__DEVKITPPC__'
+    add_global_arguments('-D__DEVKITPPC__', language: 'cpp')
+    extra_base_cppflags += '-D__DEVKITPPC__'
 endif
 
 if not have_std_mutex and not have_pthread_mutex
@@ -624,60 +513,86 @@ if not have_any_mutex or not have_std_thread and not have_pthread_thread
     have_any_thread = false
 endif
 
-if not have_any_mutex
-    global_args += '-DMKXPZ_NO_MUTEX'
-    global_args += '-DMKXPZ_NO_THREADED_AUDIO'
+mkxp_polyfill_h = configure_file(
+    input: 'src/mkxp-polyfill.h.in',
+    output: 'mkxp-polyfill.h',
+    configuration: mkxp_polyfill_config,
+)
+mkxp_polyfill_includes += ['-include', mkxp_polyfill_h.full_path()]
+mkxp_polyfill = declare_dependency(compile_args: mkxp_polyfill_includes)
+meson.override_dependency('mkxp-polyfill', mkxp_polyfill, static: true)
+global_dependencies += mkxp_polyfill
+
+common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std, 'extra_base_cflags': extra_base_cflags, 'extra_base_cppflags': extra_base_cppflags})
+cmake = import('cmake')
+python = common.get_variable('python')
+embedtool = common.get_variable('embedtool')
+quotetool = common.get_variable('quotetool')
+sonametool = common.get_variable('sonametool')
+
+sizeof = {'void*': compilers['cpp'].sizeof('void*'),
+          'long': compilers['cpp'].sizeof('long')
+         }
+if sizeof['void*'] <= 0
+    error('Failed to detect size of void*')
 endif
-
-if not have_any_thread
-    global_args += '-DMKXPZ_NO_THREAD'
+if sizeof['long'] <= 0
+    error('Failed to detect size of long')
 endif
+win64 = (sizeof['void*'] != sizeof['long'])
 
-# ====================
-# Ext libs
-# ====================
+if is_libretro
+    libretro_stage1_path = get_option('libretro_stage1_path')
 
-if not is_libretro
-    # STEAMWORKS
-    steamworks = false
-    steamworks_path = get_option('steamworks_path')
-    if steamworks_path != ''
-        libname = 'steam_api'
-        if host_system == 'linux'
-            if sizeof['void*'] == 4
-                bindir = 'linux32'
-            else
-                bindir = 'linux64'
-            endif
-        else
-            if win64 == true
-                bindir = 'win64'
-                libname += '64'
-            else
-                bindir = ''
-            endif
-        endif
-
-        steam_libpath = steamworks_path + '/redistributable_bin/' + bindir
-        steamlib = compilers['cpp'].find_library(libname, required: false, dirs: [steam_libpath])
-
-        if steamlib.found() == true
-            global_include_dirs += include_directories('steamshim')
-            global_args += '-DMKXPZ_STEAM'
-            global_sources += 'steamshim/steamshim_child.c'
-            steamworks = true
-        endif
+    if not get_option('libretro_save_states')
+        global_args += '-DMKXPZ_RETRO_NO_SAVE_STATES'
     endif
 
-    # GLES
-    gfx_backend = get_option('gfx_backend')
-    if gfx_backend == 'gles'
-        # Needs to be manually set up for now
-        global_args += '-DGLES2_HEADER'
-    elif gfx_backend == 'gl'
-        global_dependencies += dependency('gl')
-        # boop
+    wasi_target = import('fs').read(libretro_stage1_path / 'ruby/mkxp-sandbox-ruby-target.txt').strip()
+    if wasi_target.endswith('-wasip1') or wasi_target.endswith('-wasip1-threads') or wasi_target.endswith('-wasi') or wasi_target.endswith('-wasi-threads')
+        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
+        global_args += '-DMKXPZ_WASI_VERSION_MINOR=1'
+    elif wasi_target.endswith('-wasip2')
+        global_args += '-DMKXPZ_WASI_VERSION_MAJOR=0'
+        global_args += '-DMKXPZ_WASI_VERSION_MINOR=2'
+    else
+        error('Unsupported WASI target "' + wasi_target + '".')
     endif
+    message('WASI target: "' + wasi_target + '"')
+
+    global_cpp_args += '-fno-rtti'
+else
+    global_args += '-DHAVE_NANOSLEEP'
+endif
+
+if sizeof['void*'] <= 4
+    global_args += '-DMKXPZ_32_BIT_POINTER'
+endif
+
+global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
+
+global_args += '-DHAVE_NANOSLEEP'
+
+if get_option('gfx_backend') == 'gl'
+    use_gles_by_default = false
+elif get_option('gfx_backend') == 'gles'
+    use_gles_by_default = true
+elif host_system == 'android'
+    use_gles_by_default = true
+elif host_system == 'darwin'
+    # If the host machine is macOS (as opposed to iOS, tvOS, etc.), use OpenGL by default, otherwise use OpenGL ES by default
+    use_gles_by_default = meson.get_compiler('cpp').compute_int('!!TARGET_OS_OSX', prefix: '#include <TargetConditionals.h>', low: 0, high: 1) == 0
+elif is_unix
+    use_gles_by_default = host_machine.cpu_family() in ['arm', 'aarch64']
+else
+    use_gles_by_default = false
+endif
+if use_gles_by_default
+    global_args += '-DMKXPZ_USE_GLES_BY_DEFAULT'
+endif
+
+if not is_libretro and host_system in ['windows', 'cygwin'] and host_machine.cpu_family() == 'x86'
+    global_args += '-masm=intel'
 endif
 
 # ====================
@@ -691,12 +606,6 @@ if is_clang
     global_args += ['-Wno-undefined-var-template', '-Wno-delete-non-abstract-non-virtual-dtor']
 else
     global_args += ['-Wno-stringop-truncation']
-endif
-if host_system == 'windows'
-    global_args += '-masm=att'
-    if host_cpu_family == 'x86'
-        global_args += '-msse'
-    endif
 endif
 
 if not is_libretro
@@ -720,15 +629,24 @@ if not is_libretro
         global_args += '-m32'
     endif
 
-    build_static = false
-    if get_option('static_executable') == true
-        build_static = true
-    endif
-
     global_args += '-DMKXPZ_INIT_GL_LATER'
 endif
 
-subdir('tools')
+# Defines
+if get_option('workdir_current')
+    global_args += '-DWORKDIR_CURRENT'
+endif
+
+if get_option('cxx11_experimental') == true
+    global_args += '-DMKXPZ_EXP_FS'
+endif
+
+if get_option('force32') == true
+    global_args += '-m32'
+endif
+
+global_args += '-DMKXPZ_INIT_GL_LATER'
+
 subdir('src')
 subdir(is_libretro ? 'binding-sandbox' : 'binding')
 subdir('shader')
@@ -740,19 +658,10 @@ if is_libretro
 endif
 global_include_dirs += include_directories('binding')
 
-if core_is_static
-    global_dependencies_processed = []
-    foreach dep : global_dependencies
-        global_dependencies_processed += dep.as_link_whole()
-    endforeach
-else
-    global_dependencies_processed = global_dependencies
-endif
-
 global_dependencies += declare_dependency(
     link_with: static_library(
         'mkxp-polyfill',
-        dependencies: global_dependencies_processed,
+        dependencies: global_dependencies,
         c_args: global_args,
         cpp_args: global_args + global_cpp_args + (mkxp_polyfill_needs_cpp17 ? ['-std=c++17'] : []),
         include_directories: global_include_dirs,
@@ -825,10 +734,25 @@ if is_libretro
         ],
     )
 
+    libmkxp = static_library(
+        meson.project_name(),
+        sources: global_sources,
+        dependencies: global_dependencies,
+        include_directories: global_include_dirs,
+        c_args: global_args,
+        cpp_args: global_args + global_cpp_args,
+        objc_args: global_args + global_objc_args,
+        objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
+        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+        pic: use_pic,
+        gnu_symbol_visibility: 'hidden',
+    )
+
     if core_is_static
+        # We need to do this to force Meson to actually put all of our dependencies' object files into the static libretro core
         global_dependencies_processed = []
         foreach dep : global_dependencies
-            global_dependencies_processed += dep.as_link_whole()
+            global_dependencies_processed += dep.type_name() == 'internal' ? dep.as_link_whole() : dep
         endforeach
     else
         global_dependencies_processed = global_dependencies
@@ -837,89 +761,233 @@ if is_libretro
     libretro = build_target(
         meson.project_name() + '_libretro',
         name_prefix: '',
-        target_type: core_is_static ? 'static_library' : 'shared_library',
+        sources: [
+            git_hash_file, # Dummy source file just so that Meson doesn't complain about the libretro core not having any sources
+        ],
+        link_whole: libmkxp,
         dependencies: global_dependencies_processed,
-        c_args: global_args,
-        cpp_args: global_args + global_cpp_args,
-        link_args: global_link_args,
         pic: use_pic,
-        gnu_symbol_visibility: 'hidden',
+        target_type: core_is_static ? 'static_library' : 'shared_library',
+        link_args: global_link_args,
         install: true, # Prevents Meson from creating thin archives; see https://github.com/mesonbuild/meson/issues/9479
-        include_directories: global_include_dirs,
-        sources: global_sources,
     )
 else
-    rpath = ''
+    rpath = meson.get_compiler('cpp').get_linker_id().split('.')[0] == 'ld64' ? '@loader_path' : '$ORIGIN'
 
-    if host_system == 'windows'
+    if host_system in ['windows', 'cygwin']
         windows_resource_directory = '../' + get_option('windows_resource_directory')
         subdir('windows')
-        global_sources += windows_resources
         global_include_dirs += include_directories('windows')
     else
-        subdir('linux')
-        rpath = '$ORIGIN/lib'
-        if get_option('appimage') != true
-            if sizeof['long'] == 8 and get_option('force32') != true
-                rpath += '64'
-            else
-                rpath += '32'
-            endif
-        endif
+        windows_resources = []
     endif
 
-    exe_name = meson.project_name()
-
-    if host_system == 'linux' and get_option('appimage') == false
-        exe_name += '.' + host_machine.cpu()
+    if host_system == 'darwin'
+        global_dependencies += dependency(
+            'appleframeworks',
+            modules: [
+                'AppKit',
+                'Foundation',
+                'GameController',
+                'Metal',
+            ],
+            required: true,
+        )
+        subdir('macos/views')
     endif
 
-    if steamworks == true
-        exe_name = 'steam_' + exe_name
-        la = ''
-        if build_static == true
-            if host_system == 'windows'
-                la = '-static'
-            else
-                la = '-static-libgcc -static-libstdc++'
-            endif
-        endif
+    if get_option('steamworks_path') != ''
+        global_args += '-DMKXPZ_STEAM'
 
-        shim_args = [
-            '-DGAME_LAUNCH_NAME="' + exe_name + '"',
-            '-I' + steamworks_path + '/public'
-            ]
+        steamshim = subproject(
+            'steamshim',
+            default_options: meson_base_options + {
+                'steamworks_path': get_option('steamworks_path'),
+            },
+        )
 
-        if get_option('steam_appid') != ''
-            shim_args += '-DSTEAM_APPID=' + get_option('steam_appid')
-        endif
+        executable(
+            'steam_' + exe_name,
+            dependencies: [
+                steamshim.get_variable('steamshim_parent'),
+            ],
+            cpp_args: [
+                '-DGAME_LAUNCH_NAME="' + exe_name + '"',
+                '-DDEBUGPIPE=' + (get_option('steamshim_debug') ? '1' : '0'),
+            ],
+            objcpp_args: [
+                '-fobjc-arc',
+                '-fobjc-weak',
+            ],
+            link_args: global_link_args,
+            override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+            win_subsystem: get_option('steamshim_debug') ? 'console' : 'windows',
+            build_rpath: rpath,
+            install_rpath: rpath,
+            install: true,
+            install_dir: '.',
+            install_tag: meson.project_name(),
+        )
 
-        if get_option('steamshim_debug') == true
-            shim_args += '-DSTEAMSHIM_DEBUG'
-            shim_ws = 'console'
-        else
-            shim_ws = 'windows'
-        endif
-
-        executable(meson.project_name(),
-            sources: files('steamshim/steamshim_parent.cpp'),
-            dependencies: steamlib,
-            cpp_args: shim_args,
-            link_args: la.split(),
-            win_subsystem: shim_ws,
-            install: (host_system != 'windows'))
+        global_dependencies += steamshim.get_variable('steamshim_child')
     endif
 
-    executable(exe_name,
+    libmkxp = static_library(
+        meson.project_name(),
         sources: global_sources,
         dependencies: global_dependencies,
         include_directories: global_include_dirs,
-        install_rpath: rpath,
-        link_args: global_link_args,
+        c_args: global_args,
         cpp_args: global_args + global_cpp_args,
-        objc_args: global_args,
-        objcpp_args: global_args + global_cpp_args,
-        win_subsystem: 'windows',
-        install: (host_system != 'windows')
+        objc_args: global_args + global_objc_args,
+        objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
+        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+        pic: use_pic,
     )
+
+    executable(
+        exe_name,
+        sources: [
+            git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
+            windows_resources,
+        ],
+        link_with: libmkxp,
+        include_directories: global_include_dirs,
+        link_args: global_link_args,
+        win_subsystem: 'windows',
+        build_rpath: rpath,
+        install_rpath: rpath,
+        install: true,
+        install_dir: '.',
+        install_tag: meson.project_name(),
+    )
+
+    global_install_tags = [meson.project_name()]
+    if host_system == 'darwin'
+        global_install_tags += meson.project_name() + '-bundle'
+    endif
+
+    foreach install_tag : global_install_tags
+        install_data(
+            gplv3_features.length() != 0 ? 'assets/LICENSE.mkxp-z-with-https.txt' : 'COPYING',
+            rename: 'LICENSE.txt',
+            install_dir: '.',
+            install_tag: install_tag,
+        )
+
+        install_data(
+            'mkxp.json',
+            install_dir: '.',
+            install_tag: install_tag,
+        )
+
+        install_subdir(
+            'scripts',
+            install_dir: '.',
+            install_tag: install_tag,
+        )
+
+        if ruby.type_name() == 'internal'
+            meson.add_install_script(
+                common.get_variable('install_directory'),
+                ruby_build_dir / 'dist' / 'lib' / 'ruby' / (get_option('mri_version') + '.0'),
+                'stdlib',
+                install_tag: install_tag,
+            )
+        endif
+    endforeach
+
+    if host_system == 'darwin'
+        if get_option('steamworks_path') != ''
+            executable(
+                'steam_bundle_' + meson.project_name(),
+                dependencies: [
+                    steamshim.get_variable('steamshim_parent'),
+                ],
+                cpp_args: [
+                    '-DGAME_LAUNCH_NAME="' + meson.project_name() + '"',
+                    '-DDEBUGPIPE=' + (get_option('steamshim_debug') ? '1' : '0'),
+                ],
+                objcpp_args: [
+                    '-fobjc-arc',
+                    '-fobjc-weak',
+                ],
+                link_args: global_link_args,
+                override_options: {'c_std': c_std, 'cpp_std': cpp_std},
+                win_subsystem: get_option('steamshim_debug') ? 'console' : 'windows',
+                build_rpath: rpath,
+                install_rpath: rpath,
+                install: true,
+                install_dir: (exe_name + '.app') / 'Contents' / 'MacOS',
+                install_tag: meson.project_name() + '-bundle',
+            )
+        endif
+
+        executable(
+            'bundle_' + meson.project_name(),
+            sources: [
+                git_hash_file, # Dummy source file just so that Meson doesn't complain about the executable not having any sources
+                windows_resources,
+            ],
+            link_with: libmkxp,
+            include_directories: global_include_dirs,
+            link_args: global_link_args,
+            win_subsystem: 'windows',
+            build_rpath: rpath,
+            install_rpath: rpath,
+            install: true,
+            install_dir: (exe_name + '.app') / 'Contents' / 'MacOS',
+            install_tag: meson.project_name() + '-bundle',
+        )
+
+        configure_file(
+            input: 'macos/Info.plist.in',
+            output: 'Info.plist',
+            configuration: {
+                'CFBundleExecutable': get_option('steamworks_path') != '' ? 'steam_bundle_' + meson.project_name() : 'bundle_' + meson.project_name(),
+                'CFBundleGetInfoString': meson.project_name(),
+                'CFBundleIdentifier': meson.project_name(),
+                'CFBundleName': meson.project_name(),
+                'CFBundleShortVersionString': meson.project_version(),
+            },
+            install: true,
+            install_dir: (exe_name + '.app') / 'Contents',
+            install_tag: meson.project_name() + '-bundle',
+        )
+
+        install_data(
+            'macos/icon.icns',
+            install_dir: (exe_name + '.app') / 'Contents' / 'Resources',
+            install_tag: meson.project_name() + '-bundle',
+        )
+    endif
+endif
+
+if using_vendored_openal
+    summary('ALSA', have_alsa, bool_yn: true)
+endif
+summary('ANGLE', have_angle, bool_yn: true)
+if have_angle
+    summary('ANGLE Direct3D 11 backend', have_angle_direct3d11, bool_yn: true)
+    summary('ANGLE Metal backend', have_angle_metal, bool_yn: true)
+    summary('ANGLE null backend', have_angle_null, bool_yn: true)
+    summary('ANGLE Vulkan backend', have_angle_vulkan, bool_yn: true)
+endif
+summary('Extra shaders', have_extra_shaders, bool_yn: true)
+if using_vendored_openal
+    summary('JACK Audio Connection Kit', have_jack, bool_yn: true)
+endif
+summary('OpenSSL', have_openssl, bool_yn: true)
+if using_vendored_openal
+    summary('OSS', have_oss, bool_yn: true)
+endif
+if using_vendored_openal
+    summary('PipeWire', have_pipewire, bool_yn: true)
+endif
+if using_vendored_openal
+    summary('PulseAudio', have_pulseaudio, bool_yn: true)
+endif
+summary('License', gplv3_features.length() != 0 ? 'GPL-3.0-or-later' : 'GPL-2.0-or-later')
+if gplv3_features.length() != 0
+    summary('Enabled features requiring GPLv3', gplv3_features)
 endif

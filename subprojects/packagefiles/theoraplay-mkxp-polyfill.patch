@@ -19,7 +19,7 @@
 -#define THEORAPLAY_THREAD_T    pthread_t
 -#define THEORAPLAY_MUTEX_T     pthread_mutex_t *
 +
-+#include "../../src/mkxp-polyfill.h"
++
 +#define sleepms(x) mkxp_sleep_ms(x)
 +#define THEORAPLAY_THREAD_T    mkxp_thread_t
 +#define THEORAPLAY_MUTEX_T     mkxp_mutex_t *
@@ -43,7 +43,7 @@
      THEORAPLAY_MUTEX_T retval = (THEORAPLAY_MUTEX_T) ctx->allocator.allocate(&ctx->allocator, sizeof (*retval));
      if (retval) {
 -        if (pthread_mutex_init(retval, NULL) != 0) {
-+        if (mkxp_mutex_init(retval, false) != 0) {
++        if (mkxp_mutex_init(retval, 0 /* false */) != 0) {
              ctx->allocator.deallocate(&ctx->allocator, retval);
              retval = NULL;
          }

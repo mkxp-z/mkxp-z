@@ -21,8 +21,6 @@
 
 #include "filesystem.h"
 
-#include "mkxp-polyfill.h" // snprintf
-
 #include "util/boost-hash.h"
 #include "util/debugwriter.h"
 #include "util/exception.h"
@@ -44,6 +42,7 @@
 #endif // MKXPZ_RETRO
 
 #include <algorithm>
+#include <array>
 #include <stack>
 #include <string>
 #include <stdio.h>

@@ -1,5 +1,8 @@
-[wrap-git]
-url = https://github.com/boostorg/describe
-revision = boost-1.90.0
-depth = 1
+[wrap-file]
+source_url = https://github.com/boostorg/describe/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = describe-boost-1.90.0.tar.gz
+source_hash = 4ca9c54d50c5bd8ec68811475ef96ec1ac0abbfbf19f55789823aabcbb704812
+directory = describe-boost-1.90.0
 patch_directory = boost_describe
+diff_files =
+    end-of-diff-files.patch

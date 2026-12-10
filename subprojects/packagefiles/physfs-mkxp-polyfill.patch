@@ -7,10 +7,10 @@
  #include <errno.h>
  #include <fcntl.h>
 -#include <pthread.h>
-+#include "../../src/mkxp-polyfill.h"
++
  
  #include "physfs_internal.h"
- #include "../../subprojects/libretro-common/include/libretro.h"
+ #include <libretro.h>
 @@ -369,15 +369,15 @@ int __PHYSFS_platformStat(const char *fname, PHYSFS_Stat *st, const int follow)
  
  typedef struct

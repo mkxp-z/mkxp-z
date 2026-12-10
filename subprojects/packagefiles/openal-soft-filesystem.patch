@@ -1,26 +1,6 @@
 # Disables OpenAL Soft's dependency on both `ghc::filesystem` and `std::filesystem`. None of those work when building for PlayStation 3.
 # As a side effect, also prevents OpenAL Soft from loading from its config file.
 
---- a/CMakeLists.txt
-+++ b/CMakeLists.txt
-@@ -628,7 +628,7 @@ set(COMMON_OBJS
-     common/comptr.h
-     common/dynload.cpp
-     common/dynload.h
--    common/filesystem.cpp
-+
-     common/filesystem.h
-     common/flexarray.h
-     common/intrusive_ptr.h
-@@ -691,7 +691,7 @@ set(CORE_OBJS
-     core/fpu_ctrl.cpp
-     core/fpu_ctrl.h
-     core/front_stablizer.h
--    core/helpers.cpp
-+
-     core/helpers.h
-     core/hrtf.cpp
-     core/hrtf.h
 --- a/alc/alconfig.cpp
 +++ b/alc/alconfig.cpp
 @@ -46,7 +46,7 @@
@@ -606,7 +586,7 @@
  
          if(!GetResource(IDR_DEFAULT_HRTF_MHR).empty())
              AddBuiltInEntry("Built-In HRTF", IDR_DEFAULT_HRTF_MHR);
-@@ -1303,14 +1303,14 @@ HrtfStorePtr GetLoadedHrtf(const std::string_view name, const uint devrate)
+@@ -1303,14 +1303,14 @@ try {
      else
      {
          TRACE("Loading {}...", fname);
@@ -625,3 +605,20 @@
      }
  
      auto hrtf = std::unique_ptr<HrtfStore>{};
+--- a/meson.build
++++ b/meson.build
+@@ -168,7 +168,7 @@ core_sources = files(
+   'core/filters/nfc.cpp',
+   'core/filters/splitter.cpp',
+   'core/fpu_ctrl.cpp',
+-  'core/helpers.cpp',
++  'mkxp-core-helpers-stub.cpp',
+   'core/hrtf.cpp',
+   'core/logging.cpp',
+   'core/mastering.cpp',
+--- /dev/null
++++ b/mkxp-core-helpers-stub.cpp
+@@ -0,0 +1,3 @@
++#ifndef MKXPZ_RETRO // Only compile core/helpers.cpp if this is a non-libretro build of mkxp-z, since this file has issues compiling for PlayStation 3
++#  include "core/helpers.cpp"
++#endif // MKXPZ_RETRO
