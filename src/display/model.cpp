@@ -1076,6 +1076,12 @@ static bool materialTranslucent(ModelMaterial &m)
 		tr = true;
 	else if (m.texture && !m.texture->isDisposed())
 	{
+		/* Bitmap::getPixel() binds the bitmap's FBO (and reads it back) the first time it is called on a bitmap without a
+		 * CPU surface. This runs inside Model::draw, so put the framebuffer that was active back afterwards: without this the
+		 * rest of the frame was drawn into the texture's FBO (black flashes / garbage while the map scrolls). */
+		GLint prevFbo = 0;
+		gl.GetIntegerv(0x8CA6 /* GL_FRAMEBUFFER_BINDING */, &prevFbo);
+
 		try
 		{
 			const int w = m.texture->width();
@@ -1103,6 +1109,8 @@ static bool materialTranslucent(ModelMaterial &m)
 		{
 			tr = false;   /* animated bitmap and the like: keep the legacy cutout */
 		}
+
+		gl.BindFramebuffer(GL_FRAMEBUFFER, (GLuint) prevFbo);
 	}
 
 	m.translucent = tr ? 1 : 0;
