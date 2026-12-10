@@ -63,6 +63,51 @@ if is_libretro and get_option('b_lto') and host_machine.system() not in ['androi
     extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-ffat-lto-objects')
 endif
 
+if is_vitasdk
+    extra_args = [
+        '-mfpu=neon',
+        '-mword-relocations',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
+
+if is_devkitarm
+    extra_args = [
+        '-march=armv6k',
+        '-mtune=mpcore',
+        '-mfloat-abi=hard',
+        '-marm',
+        '-mfpu=vfp',
+        '-mtp=soft',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
+
+if is_devkita64
+    extra_args = [
+        '-march=armv8-a',
+        '-mtune=cortex-a57',
+        '-mtp=soft',
+        '-ftls-model=local-exec',
+    ]
+    foreach extra_arg : extra_args
+        add_global_arguments(extra_arg, language: 'c')
+        extra_base_cflags += extra_arg
+        add_global_arguments(extra_arg, language: 'cpp')
+        extra_base_cppflags += extra_arg
+    endforeach
+endif
+
 have_any_mutex = true
 have_any_thread = true
 
@@ -522,51 +567,6 @@ endif
 
 if sizeof['void*'] <= 4
     global_args += '-DMKXPZ_32_BIT_POINTER'
-endif
-
-if is_vitasdk
-    extra_args = [
-        '-mfpu=neon',
-        '-mword-relocations',
-    ]
-    foreach extra_arg : extra_args
-        add_global_arguments(extra_arg, language: 'c')
-        extra_base_cflags += extra_arg
-        add_global_arguments(extra_arg, language: 'cpp')
-        extra_base_cppflags += extra_arg
-    endforeach
-endif
-
-if is_devkitarm
-    extra_args = [
-        '-march=armv6k',
-        '-mtune=mpcore',
-        '-mfloat-abi=hard',
-        '-marm',
-        '-mfpu=vfp',
-        '-mtp=soft',
-    ]
-    foreach extra_arg : extra_args
-        add_global_arguments(extra_arg, language: 'c')
-        extra_base_cflags += extra_arg
-        add_global_arguments(extra_arg, language: 'cpp')
-        extra_base_cppflags += extra_arg
-    endforeach
-endif
-
-if is_devkita64
-    extra_args = [
-        '-march=armv8-a',
-        '-mtune=cortex-a57',
-        '-mtp=soft',
-        '-ftls-model=local-exec',
-    ]
-    foreach extra_arg : extra_args
-        add_global_arguments(extra_arg, language: 'c')
-        extra_base_cflags += extra_arg
-        add_global_arguments(extra_arg, language: 'cpp')
-        extra_base_cppflags += extra_arg
-    endforeach
 endif
 
 global_args += '-DMKXPZ_VERSION="@0@"'.format(meson.project_version())
