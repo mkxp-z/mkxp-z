@@ -93,7 +93,7 @@ else ifeq ($(platform),android-x86_64)
     MKXPZ_LTO_MODE = thin
 else ifeq ($(platform),webos)
     MKXPZ_SYSTEM = linux
-    MKXPZ_ARM_NEON = true
+    MKXPZ_ARM_NEON = auto
     MKXPZ_CPU_FAMILY = arm
     MKXPZ_CPU = generic-armv7-a+neon
     MKXPZ_ENDIAN = little
@@ -192,7 +192,7 @@ ifeq ($(MKXPZ_LTO_MODE),)
 endif
 
 ifeq ($(MKXPZ_ARM_NEON),)
-    MKXPZ_ARM_NEON = false
+    MKXPZ_ARM_NEON = disabled
 endif
 
 ifeq ($(MKXPZ_SYSTEM),windows)
