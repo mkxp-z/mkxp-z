@@ -40,7 +40,7 @@
   before_script:
     - sudo apk add git ninja python3
     - python3 -m ensurepip
-    - python3 -m pip install meson cmake
+    - python3 -m pip install cmake==4.0.3 meson
     - sudo apk add gcc g++
     - export PATH="$HOME/.local/bin:$PATH"
     - git config --global --add safe.directory "$(pwd)"
