@@ -32,7 +32,9 @@ is_devkita64 = core_is_static and host_cpu_family == 'aarch64'
 is_devkitpro = is_devkitarm or is_devkitppc or is_devkita64
 is_orbisdev = core_is_static and host_cpu_family == 'x86_64'
 
-# Position-independent code is not supported on some platforms where we need to build a static library, e.g. https://github.com/vitasdk/vita-toolchain/issues/264
+# Position-independent code is not supported on some platforms where we need to build a static library, e.g. https://github.com/vitasdk/vita-toolchain/issues/264.
+# On the other hand, devkitA64 requires position-independent code to be enabled.
+# So for libretro builds, enable position-independent code for dynamic libretro cores (since position-independent code is required for shared libraries) and for devkitA64, otherwise disable it.
 use_pic = is_devkita64 or not core_is_static
 
 android_api_level = host_system == 'android' ? compilers['c'].get_define('__ANDROID_API__').to_int() : 0
