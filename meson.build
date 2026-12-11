@@ -669,6 +669,7 @@ global_dependencies += declare_dependency(
         dependencies: global_dependencies,
         c_args: global_args,
         cpp_args: global_args + global_cpp_args + (mkxp_polyfill_needs_cpp17 ? ['-std=c++17'] : []),
+        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
         include_directories: global_include_dirs,
         sources: [
             'src/mkxp-polyfill.cpp',
