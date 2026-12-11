@@ -156,7 +156,7 @@ if host_endian == 'big'
     global_args += '-DMKXPZ_BIG_ENDIAN'
 endif
 
-if is_emscripten or core_is_static or not compilers['cpp'].compiles('struct E {}; int main() { throw E(); }', name: 'C++ exceptions support check')
+if is_emscripten or not compilers['cpp'].compiles('struct E {}; int main() { throw E(); }', name: 'C++ exceptions support check')
     mkxp_polyfill_config.set('MKXPZ_NO_EXCEPTIONS', true)
     global_args += '-DBOOST_NO_EXCEPTIONS'
 endif
