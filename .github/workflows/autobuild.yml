@@ -2442,6 +2442,7 @@ jobs:
           apk add ccache git ninja python3
           python3 -m ensurepip
           python3 -m pip install cmake==4.0.3 meson
+          apk add gcc g++
           apk add curl jq
           apk add npm nodejs
           npm install @actions/artifact@4 fast-glob@3
