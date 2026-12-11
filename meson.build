@@ -740,20 +740,6 @@ if is_libretro
         ],
     )
 
-    libmkxp = static_library(
-        meson.project_name(),
-        sources: global_sources,
-        dependencies: global_dependencies,
-        include_directories: global_include_dirs,
-        c_args: global_args,
-        cpp_args: global_args + global_cpp_args,
-        objc_args: global_args + global_objc_args,
-        objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
-        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
-        pic: use_pic,
-        gnu_symbol_visibility: 'hidden',
-    )
-
     if core_is_static
         # We need to do this to force Meson to actually put all of our dependencies' object files into the static libretro core
         global_dependencies_processed = []
@@ -767,14 +753,18 @@ if is_libretro
     libretro = build_target(
         meson.project_name() + '_libretro',
         name_prefix: '',
-        sources: [
-            git_hash_file, # Dummy source file just so that Meson doesn't complain about the libretro core not having any sources
-        ],
-        link_whole: libmkxp,
+        sources: global_sources,
         dependencies: global_dependencies_processed,
+        include_directories: global_include_dirs,
+        c_args: global_args,
+        cpp_args: global_args + global_cpp_args,
+        objc_args: global_args + global_objc_args,
+        objcpp_args: global_args + global_objc_args + global_cpp_args + global_objcpp_args,
+        override_options: {'c_std': c_std, 'cpp_std': cpp_std},
         pic: use_pic,
         target_type: core_is_static ? 'static_library' : 'shared_library',
         link_args: global_link_args,
+        gnu_symbol_visibility: 'hidden',
         install: true, # Prevents Meson from creating thin archives; see https://github.com/mesonbuild/meson/issues/9479
     )
 else
