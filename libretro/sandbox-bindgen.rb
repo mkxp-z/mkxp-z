@@ -429,7 +429,8 @@ end
 
   coroutine_initializer = ''
   destructor = []
-  transformed_args = Set[]
+  transformed_buffer_args = Set[]
+  transformed_function_pointer_args = Set[]
   num_slots = 0
   i = 0
   args.each_with_index do |arg, i|
@@ -487,7 +488,7 @@ end
         HEREDOC
       end
       coroutine_initializer += "\n"
-      transformed_args.add(i)
+      transformed_function_pointer_args.add(i)
       num_slots += 1
     elsif !handler[:buf_size].nil?
       coroutine_initializer += <<~HEREDOC
@@ -499,7 +500,7 @@ end
       HEREDOC
       coroutine_initializer += handler[:serialize].gsub('PREV_ARG', "a#{i - 1}").gsub('ARG', "a#{i}").gsub('BUF', "_SBINDGEN_SLOT(#{num_slots})")
       coroutine_initializer += "\n"
-      transformed_args.add(i)
+      transformed_buffer_args.add(i)
       num_slots += 1
     end
 
@@ -570,7 +571,7 @@ end
       if arg == '...'
         num_slots += 2
         "_SBINDGEN_SLOT(#{num_slots - 2}) = 0;\n_SBINDGEN_SLOT(#{num_slots - 1}) = 0;"
-      elsif transformed_args.include?(i)
+      elsif transformed_buffer_args.include?(i) || transformed_function_pointer_args.include?(i)
         num_slots += 1
         "_SBINDGEN_SLOT(#{num_slots - 1}) = 0;"
       else
@@ -608,7 +609,7 @@ end
   j = 0
   coroutine_inner = <<~HEREDOC
     #{ret_handler[:primitive] == :void ? '' : 'r = '}w2c_#{MODULE_NAME}_#{func_name}(#{(['&bind.instance()'] + (0...args.length).map do |i|
-      if args[i] == '...' || transformed_args.include?(i)
+      if args[i] == '...' || transformed_buffer_args.include?(i) || transformed_function_pointer_args.include?(i)
         j += 1
         "_SBINDGEN_SLOT(#{j - 1})"
       else
@@ -629,9 +630,12 @@ end
         if arg == '...'
           num_slots -= 2
           "    if (_SBINDGEN_SLOT(#{num_slots + 1}) != 0) w2c_#{MODULE_NAME}_rb_wasm_set_stack_pointer(&bind.instance(), _SBINDGEN_SLOT(#{num_slots + 1}));"
-        elsif transformed_args.include?(i)
+        elsif transformed_buffer_args.include?(i)
           num_slots -= 1
           "    if (_SBINDGEN_SLOT(#{num_slots}) != 0) bind.sandbox_free(_SBINDGEN_SLOT(#{num_slots}));"
+        elsif transformed_function_pointer_args.include?(i)
+          num_slots -= 1
+          nil
         else
           nil
         end
