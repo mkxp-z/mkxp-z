@@ -256,14 +256,14 @@ else
 endif
 ifeq ($(MKXPZ_SYSTEM),darwin)
 ifeq ($(MKXPZ_OBJC),)
-	echo "objc = '$(OBJC)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objc = '$(CC)'" >> $(MKXPZ_CROSS_FILE)
 else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_OBJC))),)
 	echo "objc = $(MKXPZ_OBJC)" >> $(MKXPZ_CROSS_FILE)
 else
 	echo "objc = '$(MKXPZ_OBJC)'" >> $(MKXPZ_CROSS_FILE)
 endif
 ifeq ($(MKXPZ_OBJCXX),)
-	echo "objcpp = '$(OBJCXX)'" >> $(MKXPZ_CROSS_FILE)
+	echo "objcpp = '$(CXX)'" >> $(MKXPZ_CROSS_FILE)
 else ifeq ($(patsubst [%,,$(firstword $(MKXPZ_OBJCXX))),)
 	echo "objcpp = $(MKXPZ_OBJCXX)" >> $(MKXPZ_CROSS_FILE)
 else
