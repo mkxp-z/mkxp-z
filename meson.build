@@ -566,8 +566,6 @@ if is_libretro
         error('Unsupported WASI target "' + wasi_target + '".')
     endif
     message('WASI target: "' + wasi_target + '"')
-
-    global_cpp_args += '-fno-rtti'
 else
     global_args += '-DHAVE_NANOSLEEP'
 endif
