@@ -1251,8 +1251,8 @@ if not fluidsynth.found()
     endif
     fluidsynth_options = cmake.subproject_options()
     fluidsynth_options.add_cmake_defines(cmake_base_options + {
-        'CMAKE_C_FLAGS': run_command(quotetool, fluidsynth_internal_cflags + fluidsynth_external_cflags, check: true).stdout().strip(),
-        'CMAKE_CXX_FLAGS': run_command(quotetool, fluidsynth_internal_cflags + fluidsynth_external_cflags, check: true).stdout().strip(),
+        'CMAKE_C_FLAGS': run_command(quotetool, mkxp_polyfill_includes + fluidsynth_internal_cflags + fluidsynth_external_cflags, check: true).stdout().strip(),
+        'CMAKE_CXX_FLAGS': run_command(quotetool, mkxp_polyfill_includes + fluidsynth_internal_cflags + fluidsynth_external_cflags, check: true).stdout().strip(),
         'GCEM_INCLUDE_DIR': gcem_include_dir,
         'BUILD_SHARED_LIBS': false,
         'enable-alsa': false,

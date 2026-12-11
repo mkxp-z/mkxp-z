@@ -6,6 +6,7 @@ directory = fluidsynth-2.5.7
 method = cmake
 diff_files =
     fluidsynth-executable.patch,
+    fluidsynth-no-exceptions.patch,
     fluidsynth-pic.patch,
     fluidsynth-test-doc.patch,
     end-of-diff-files.patch
