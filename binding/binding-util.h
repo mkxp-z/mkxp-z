@@ -56,7 +56,9 @@
 #define BINDING_GUARD_L(...) BINDING_GUARD_LF(, __VA_ARGS__)
 
 enum RbException {
-    RGSS = 0,
+    Ok = 0,
+
+    RGSS,
     Reset,
     PHYSFS,
     SDL,
