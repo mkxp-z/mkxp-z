@@ -32,7 +32,6 @@ extern "C" int isascii(int c) {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <string>
 
 #include "forced-assert.h"
@@ -59,6 +58,10 @@ extern "C" int isascii(int c) {
 
 #ifndef MKXPZ_NO_STD_MUTEX
 #  include <mutex>
+#endif
+
+#ifndef MKXPZ_NO_STD_THREAD
+#  include <thread>
 #endif
 
 #ifdef MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS
