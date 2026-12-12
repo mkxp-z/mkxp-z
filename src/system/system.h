@@ -15,12 +15,12 @@
 #define MKXPZ_PLATFORM_LINUX 2
 #define MKXPZ_PLATFORM_BSD 3
 
-#ifdef __WIN32__
+#if defined(__linux__) || defined(MKXPZ_RETRO)
+#define MKXPZ_PLATFORM MKXPZ_PLATFORM_LINUX
+#elif defined _WIN32
 #define MKXPZ_PLATFORM MKXPZ_PLATFORM_WINDOWS
 #elif defined __APPLE__
 #define MKXPZ_PLATFORM MKXPZ_PLATFORM_MACOS
-#elif defined __linux__
-#define MKXPZ_PLATFORM MKXPZ_PLATFORM_LINUX
 #elif defined __DragonFly__ || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__
 #define MKXPZ_PLATFORM MKXPZ_PLATFORM_BSD
 #else

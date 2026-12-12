@@ -5,4 +5,8 @@ source_hash = ce27840221ab00dd59bf27e85ecbba480c6c2a7c9fbec4243658f68f59c07f4a
 directory = fluidsynth-2.5.7
 method = cmake
 diff_files =
+    fluidsynth-executable.patch,
+    fluidsynth-no-exceptions.patch,
+    fluidsynth-pic.patch,
+    fluidsynth-test-doc.patch,
     end-of-diff-files.patch

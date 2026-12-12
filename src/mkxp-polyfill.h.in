@@ -1,0 +1,590 @@
+/*
+** mkxp-polyfill.h
+**
+** This file is part of mkxp.
+**
+** Copyright (C) 2025 - 2026 The mkxp-z authors
+**
+** mkxp is free software: you can redistribute it and/or modify
+** it under the terms of the GNU General Public License as published by
+** the Free Software Foundation, either version 2 of the License, or
+** (at your option) any later version.
+**
+** mkxp is distributed in the hope that it will be useful,
+** but WITHOUT ANY WARRANTY; without even the implied warranty of
+** MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+** GNU General Public License for more details.
+**
+** You should have received a copy of the GNU General Public License
+** along with mkxp.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#ifndef MKXPZ_POLYFILL_H
+#define MKXPZ_POLYFILL_H
+
+/* Defined if this is a libretro build of mkxp-z, otherwise undefined. */
+#mesondefine MKXPZ_RETRO
+
+/* Defined if C++ exceptions are disabled or unsupported, otherwise undefined. */
+#mesondefine MKXPZ_NO_EXCEPTIONS
+
+/* Defined if the sprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SPRINTF
+
+/* Defined if the snprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SNPRINTF
+
+/* Defined if the vsprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_VSPRINTF
+
+/* Defined if the vsnprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_VSNPRINTF
+
+/* Defined if the std::sprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_SPRINTF
+
+/* Defined if the std::snprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_SNPRINTF
+
+/* Defined if the std::vsprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_VSPRINTF
+
+/* Defined if the std::vsnprintf function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_VSNPRINTF
+
+/* Defined if the std::round function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_ROUND
+
+/* Defined if the std::lround function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_LROUND
+
+/* Defined if the std::copysign function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_COPYSIGN
+
+/* Defined if the std::cbrt function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CBRT
+
+/* Defined if the std::log2 function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_LOG2
+
+/* Defined if the std::to_string function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_TO_STRING
+
+/* Defined if the std::stoi function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOI
+
+/* Defined if the std::stol function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOL
+
+/* Defined if the std::stoll function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOLL
+
+/* Defined if the std::stoul function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOUL
+
+/* Defined if the std::stoull function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOULL
+
+/* Defined if the std::stof function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOF
+
+/* Defined if the std::stod function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOD
+
+/* Defined if the std::stold function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_STOLD
+
+/* Defined if the std::mutex class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_MUTEX
+
+/* Defined if the std::mutex class or the std::condition_variable_any class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CONDITION_VARIABLE_ANY
+
+/* Defined if the std::recursive_mutex class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_RECURSIVE_MUTEX
+
+/* Defined if the std::atomic<uint64_t> class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_ATOMIC_UINT64_T
+
+/* Defined if the std::thread class is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THREAD
+
+/* Defined if the std::this_thread::yield function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THIS_THREAD_YIELD
+
+/* Defined if the std::this_thread::sleep_for function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_THIS_THREAD_SLEEP_FOR
+
+/* Defined if the usleep function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_USLEEP
+
+/* Defined if the nanosleep function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_NANOSLEEP
+
+/* Defined if POSIX mutexes and POSIX condition variables are not both available and we are building for devkitARM (i.e. Nintendo 3DS), otherwise undefined. */
+#mesondefine MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX
+
+/* Defined if POSIX mutexes and POSIX condition variables are not both available and we aren't building for devkitARM, otherwise undefined. */
+#mesondefine MKXPZ_NO_PTHREAD_H_MUTEX
+
+/* Defined if POSIX semaphores are unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_SEMAPHORE_H
+
+/* Defined if Grand Central Dispatch semaphores are unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_DISPATCH_DISPATCH_H
+
+/* Defined if POSIX threads are unavailable and we are building for devkitARM (i.e. Nintendo 3DS), otherwise undefined. */
+#mesondefine MKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD
+
+/* Defined if POSIX threads are unavailable and we aren't building for devkitARM, otherwise undefined. */
+#mesondefine MKXPZ_NO_PTHREAD_H_THREAD
+
+/* Defined if the posix_memalign function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_POSIX_MEMALIGN
+
+/* Defined if the _aligned_malloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_MALLOC
+
+/* Defined if the aligned_alloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_ALLOC
+
+/* Defined if the std::aligned_alloc function is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_STD_ALIGNED_ALLOC
+
+/* Defined if the overload of the C++ new[] operator that allocates memory with a specified alignment is available, otherwise undefined. */
+#mesondefine MKXPZ_HAVE_ALIGNED_OPERATOR_NEW
+
+/* Defined if the fsync function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_FSYNC
+
+/* Defined if the isascii function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_ISASCII
+
+/* Defined if the memccpy function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_MEMCCPY
+
+/* Defined if the std::bad_optional_access class is unavailable on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS
+
+/* Defined if the std::bad_variant_access class is unavailable on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_BAD_VARIANT_ACCESS
+
+#if defined(MKXPZ_NO_STD_BAD_OPTIONAL_ACCESS) || defined(MKXPZ_NO_STD_BAD_VARIANT_ACCESS)
+#  define _LIBCPP_DISABLE_AVAILABILITY
+#endif
+
+/* Defined if the overload of the C++ new operator that allocates memory with a specified alignment is available on an Apple platform, otherwise undefined. */
+#mesondefine MKXPZ_DARWIN_NO_ALIGNED_OPERATOR_NEW
+
+/* Defined if the clock_gettime function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_CLOCK_GETTIME
+
+/* Defined if the clock_getres function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_CLOCK_GETRES
+
+/* Defined if the std::chrono::system_clock::now function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_STD_CHRONO_SYSTEM_CLOCK_NOW
+
+/* Defined if the gmtime_r function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_R
+
+/* Defined if the gmtime_s function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_S
+
+/* Defined if the Windows version of the gmtime_s function is unavailable, otherwise undefined. */
+#mesondefine MKXPZ_NO_GMTIME_S_WOE32
+
+/* The forward declaration for C++11 std::basic_string will be placed between these two delimiters. */
+#mesondefine MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+#mesondefine MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+
+/* Defined as `1` if the C++11 abort function is noexcept, otherwise defined as `0`. */
+#mesondefine MKXPZ_ABORT_IS_NOEXCEPT
+
+#if defined(MKXPZ_NO_STD_MUTEX) && defined(MKXPZ_NO_PTHREAD_H_MUTEX)
+#  define MKXPZ_NO_MUTEX
+#  define MKXPZ_NO_THREADED_AUDIO
+#endif
+
+#if defined(MKXPZ_NO_MUTEX) || (defined(MKXPZ_NO_STD_THREAD) && defined(MKXPZ_NO_PTHREAD_H_THREAD))
+#  define MKXPZ_NO_THREAD
+#endif
+
+#include <stdarg.h>
+#include <stddef.h>
+
+#if !defined(MKXPZ_NO_PTHREAD_H_MUTEX) || !defined(MKXPZ_NO_PTHREAD_H_THREAD)
+#  include <pthread.h>
+#endif
+
+#ifndef MKXPZ_NO_SEMAPHORE_H
+#  include <semaphore.h>
+#endif
+
+#ifndef MKXPZ_NO_DISPATCH_DISPATCH_H
+#  include <dispatch/dispatch.h>
+#endif
+
+#if defined(_WIN32) && !defined(EDQUOT)
+#  define EDQUOT 122
+#endif
+
+#if defined(_WIN32) && !defined(S_ISLNK)
+#  define S_ISLNK(x) 0
+#endif
+
+#ifdef __cplusplus
+#  ifdef MKXPZ_NO_EXCEPTIONS
+     extern "C" int printf(const char *format, ...);
+#    if __cplusplus >= 201103L
+       extern "C" [[noreturn]] void abort(void) noexcept(MKXPZ_ABORT_IS_NOEXCEPT);
+#    else
+       extern "C" void abort(void);
+#    endif
+#    define MKXPZ_THROW(...) do { printf("Exception thrown: %s\n", (__VA_ARGS__).what()); abort(); } while (0)
+#    define MKXPZ_RETHROW do { } while (0)
+#    define MKXPZ_TRY if (1)
+#    define MKXPZ_CATCH(...) if (0)
+#  else
+#    define MKXPZ_THROW(...) throw __VA_ARGS__
+#    define MKXPZ_RETHROW throw
+#    define MKXPZ_TRY try
+#    define MKXPZ_CATCH(...) catch (__VA_ARGS__)
+#  endif
+#endif
+
+#if __cplusplus >= 201103L
+#  define MKXPZ_BEGIN_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE MKXPZ_BEGIN_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+#  define MKXPZ_END_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE MKXPZ_END_CXX11_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+#else
+#  define MKXPZ_BEGIN_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+#  define MKXPZ_END_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE
+#endif
+
+#define MKXPZ_STD_ALLOCATOR_FORWARD_DECLARATION namespace std { \
+    template <class T> class allocator; \
+}
+
+#ifdef _MSC_VER
+#  define MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION namespace std { \
+    template <class CharT> struct char_traits; \
+}
+#else
+#  define MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION namespace std { \
+    template <class CharT> class char_traits; \
+}
+#endif
+
+#define MKXPZ_STD_BASIC_STRING_FORWARD_DECLARATION namespace std { \
+    MKXPZ_BEGIN_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE \
+        template <class CharT, class Traits, class Allocator> class basic_string; \
+    MKXPZ_END_STD_BASIC_STRING_FORWARD_DECLARATION_NAMESPACE \
+}
+
+#define MKXPZ_STD_STRING_FORWARD_DECLARATION MKXPZ_STD_BASIC_STRING_FORWARD_DECLARATION MKXPZ_STD_CHAR_TRAITS_FORWARD_DECLARATION MKXPZ_STD_ALLOCATOR_FORWARD_DECLARATION namespace std { \
+    typedef basic_string<char, char_traits<char>, allocator<char>> string; \
+}
+
+#define MKXPZ_STD_MUTEX_FORWARD_DECLARATION namespace std { \
+    class mutex; \
+}
+
+#ifndef MKXPZ_NO_STD_MUTEX
+typedef struct {
+    void *inner;
+    int recursive;
+} mkxp_mutex_t;
+typedef void *mkxp_cond_t;
+#elif defined(MKXPZ_DEVKITARM_NO_PTHREAD_H_MUTEX)
+#  include <sys/lock.h>
+typedef struct {
+    union {
+        _LOCK_T light;
+        _LOCK_RECURSIVE_T recursive;
+    } inner;
+    int recursive;
+} mkxp_mutex_t;
+typedef int mkxp_cond_t;
+#elif !defined(MKXPZ_NO_PTHREAD_H_MUTEX)
+typedef pthread_mutex_t mkxp_mutex_t;
+typedef pthread_cond_t mkxp_cond_t;
+#else
+typedef unsigned int mkxp_mutex_t;
+typedef int mkxp_cond_t;
+#endif
+
+#ifndef MKXPZ_NO_SEMAPHORE_H
+typedef sem_t mkxp_sem_t;
+#elif !defined(MKXPZ_NO_DISPATCH_DISPATCH_H)
+typedef dispatch_semaphore_t mkxp_sem_t;
+#elif !defined(MKXPZ_NO_MUTEX)
+typedef void *mkxp_sem_t;
+#else
+typedef unsigned int mkxp_sem_t;
+#endif
+
+#ifndef MKXPZ_NO_STD_THREAD
+typedef void *mkxp_thread_t;
+typedef size_t mkxp_thread_id_t;
+#elif defined(MKXPZ_DEVKITARM_NO_PTHREAD_H_THREAD)
+typedef void *mkxp_thread_t;
+typedef void *mkxp_thread_id_t;
+#elif !defined(MKXPZ_NO_PTHREAD_H_THREAD)
+typedef pthread_t mkxp_thread_t;
+typedef pthread_t mkxp_thread_id_t;
+#else
+typedef char mkxp_thread_id_t;
+#endif
+
+#ifdef __cplusplus
+
+extern "C" {
+#endif
+
+#ifdef MKXPZ_NO_SPRINTF
+int sprintf(char *buffer, const char *format, ...);
+#endif
+
+#ifdef MKXPZ_NO_SNPRINTF
+int snprintf(char *buffer, size_t buf_size, const char *format, ...);
+#endif
+
+#ifdef MKXPZ_NO_VSPRINTF
+int vsprintf(char *buffer, const char *format, va_list vlist);
+#endif
+
+#ifdef MKXPZ_NO_VSNPRINTF
+int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
+#endif
+
+#ifdef MKXPZ_NO_MEMCCPY
+void *memccpy(void *dest, const void *src, int c, size_t n);
+#endif
+
+#ifdef MKXPZ_NO_FSYNC
+int fsync(int);
+#endif
+
+void *mkxp_aligned_malloc(size_t alignment, size_t size);
+
+void mkxp_aligned_free(void *ptr, size_t alignment);
+
+int mkxp_mutex_init(mkxp_mutex_t *mutex, int recursive);
+
+int mkxp_mutex_destroy(mkxp_mutex_t *mutex);
+
+int mkxp_mutex_lock(mkxp_mutex_t *mutex);
+
+int mkxp_mutex_unlock(mkxp_mutex_t *mutex);
+
+int mkxp_cond_init(mkxp_cond_t *cond);
+
+int mkxp_cond_destroy(mkxp_cond_t *cond);
+
+int mkxp_cond_signal(mkxp_cond_t *cond);
+
+int mkxp_cond_broadcast(mkxp_cond_t *cond);
+
+int mkxp_cond_wait(mkxp_cond_t *cond, mkxp_mutex_t *mutex);
+
+int mkxp_sem_init(mkxp_sem_t *sem, unsigned int value);
+
+int mkxp_sem_destroy(mkxp_sem_t *sem);
+
+int mkxp_sem_post(mkxp_sem_t *sem);
+
+int mkxp_sem_wait(mkxp_sem_t *sem);
+
+void mkxp_sleep_ms(unsigned int milliseconds);
+
+mkxp_thread_id_t mkxp_thread_self(void);
+
+#ifndef MKXPZ_NO_THREAD
+int mkxp_thread_create(mkxp_thread_t *thread, void *(*func)(void *), void *arg);
+
+int mkxp_thread_join(mkxp_thread_t thread);
+#endif
+
+#ifdef __cplusplus
+}
+
+#  ifdef MKXPZ_NO_STD_MUTEX
+namespace std {
+    class mutex {
+    public:
+        typedef mkxp_mutex_t *native_handle_type;
+        mkxp_mutex_t inner;
+        mutex() noexcept;
+        ~mutex() noexcept;
+        void lock() noexcept;
+        void unlock() noexcept;
+        native_handle_type native_handle() noexcept;
+    };
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_RECURSIVE_MUTEX
+namespace std {
+    class recursive_mutex {
+    public:
+        typedef mkxp_mutex_t *native_handle_type;
+        mkxp_mutex_t inner;
+        recursive_mutex() noexcept;
+        ~recursive_mutex() noexcept;
+        void lock() noexcept;
+        void unlock() noexcept;
+        native_handle_type native_handle() noexcept;
+    };
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_CONDITION_VARIABLE_ANY
+MKXPZ_STD_MUTEX_FORWARD_DECLARATION
+namespace std {
+    class condition_variable_any {
+    public:
+        mkxp_cond_t inner;
+        condition_variable_any() noexcept;
+        ~condition_variable_any() noexcept;
+        void notify_one() noexcept;
+        void notify_all() noexcept;
+        void wait(mutex &mutex) noexcept;
+    };
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_SPRINTF
+namespace std {
+    int sprintf(char *buffer, const char *format, ...);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_SNPRINTF
+namespace std {
+    int snprintf(char *buffer, size_t buf_size, const char *format, ...);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_VSPRINTF
+namespace std {
+    int vsprintf(char *buffer, const char *format, va_list vlist);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_VSNPRINTF
+namespace std {
+    int vsnprintf(char *buffer, size_t buf_size, const char *format, va_list vlist);
+}
+#  endif
+
+#ifdef MKXPZ_NO_STD_ROUND
+namespace std {
+    float round(float x);
+    double round(double x);
+    long double round(long double x);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_LROUND
+namespace std {
+    long lround(float x);
+    long lround(double x);
+    long lround(long double x);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_COPYSIGN
+namespace std {
+    float copysign(float x, float y);
+    double copysign(double x, double y);
+    long double copysign(long double x, long double y);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_CBRT
+namespace std {
+    float cbrt(float x);
+    double cbrt(double x);
+    long double cbrt(long double x);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_LOG2
+namespace std {
+    float log2(float x);
+    double log2(double x);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_TO_STRING
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    string to_string(int x);
+    string to_string(long x);
+    string to_string(long long x);
+    string to_string(unsigned int x);
+    string to_string(unsigned long x);
+    string to_string(unsigned long long x);
+    string to_string(float x);
+    string to_string(double x);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOI
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    int stoi(const string &str, size_t *pos = nullptr, int base = 10);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    long stol(const string &str, size_t *pos = nullptr, int base = 10);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOLL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    long long stoll(const string &str, size_t *pos = nullptr, int base = 10);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOUL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    unsigned long stoul(const string &str, size_t *pos = nullptr, int base = 10);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOULL
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    unsigned long long stoull(const string &str, size_t *pos = nullptr, int base = 10);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOF
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    float stof(const string &str, size_t *pos = nullptr);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOD
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    double stod(const string &str, size_t *pos = nullptr);
+}
+#  endif
+
+#  ifdef MKXPZ_NO_STD_STOLD
+MKXPZ_STD_STRING_FORWARD_DECLARATION
+namespace std {
+    long double stold(const string &str, size_t *pos = nullptr);
+}
+#  endif
+#endif
+
+#endif /* MKXPZ_POLYFILL_H */

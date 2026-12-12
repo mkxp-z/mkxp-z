@@ -16,3 +16,16 @@ foreach asset : embedded_assets
         command: [embedtool, files(asset), '@OUTPUT@', 'mkxp_assets_@0@'.format(asset.replace('.', '_'))],
     ))
 endforeach
+
+if is_libretro
+    global_sources += custom_target(
+        'GMGSx',
+        output: 'GMGSx.sf2.cpp',
+        command: [
+            embedtool,
+            files('GMGSx.sf2'),
+            '@OUTPUT@',
+            'mkxp_gmgsx_sf2',
+        ],
+    )
+endif

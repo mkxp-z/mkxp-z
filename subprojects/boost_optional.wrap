@@ -1,0 +1,8 @@
+[wrap-file]
+source_url = https://github.com/boostorg/optional/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = optional-boost-1.90.0.tar.gz
+source_hash = 7d231c3382e1733cd1eeb2e7bbc4f77a92200dd8100d4a0cf91081c2fdb5464c
+directory = optional-boost-1.90.0
+patch_directory = boost_optional
+diff_files =
+    end-of-diff-files.patch

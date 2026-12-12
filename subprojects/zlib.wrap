@@ -6,6 +6,7 @@ source_hash = 60dd315c07f616887caa029408308a018ace66e3d142726a97db164b3b8f69fb
 directory = zlib-1.3.1
 method = cmake
 diff_files =
+    zlib-disable-shared.patch,
     zlib-target-name.patch,
     zlib-version.patch,
     zlib-windres.patch,

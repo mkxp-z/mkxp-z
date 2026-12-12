@@ -1,0 +1,11 @@
+[binaries]
+c = ['ccache', '/opt/miyoo/usr/bin/arm-linux-gcc']
+cpp = ['ccache', '/opt/miyoo/usr/bin/arm-linux-g++']
+ar = 'ar'
+cmake = 'cmake'
+
+[host_machine]
+system = 'linux'
+cpu_family = 'arm'
+cpu = 'armv7'
+endian = 'little'

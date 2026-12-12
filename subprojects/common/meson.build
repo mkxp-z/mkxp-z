@@ -152,3 +152,6 @@ endif
 
 base_cflags += meson.get_compiler('c').first_supported_argument('-fdiagnostics-color=' + get_option('b_colorout'))
 base_cppflags += meson.get_compiler('cpp').first_supported_argument('-fdiagnostics-color=' + get_option('b_colorout'))
+
+base_cflags += get_option('extra_base_cflags')
+base_cppflags += get_option('extra_base_cppflags')

@@ -1133,3 +1133,1554 @@ jobs:
         with:
           name: mkxp-z.macos.universal.app.${{github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name}}-${{steps.short-sha.outputs.sha}}
           path: artifact-bundle
+
+  build-libretro-stage1:
+    name: LR stage 1
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.short-sha.outputs.sha }}
+      artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - id: short-sha
+        name: Get Git commit hash
+        run: |
+          sha=$(git rev-parse --short=7 HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y git curl build-essential automake libtool zip universal-ctags ruby
+
+      - name: Set up WASI SDK
+        run: |
+          curl -Lo ${{ runner.temp }}/wasi-sdk.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-30/wasi-sdk-30.0-x86_64-linux.tar.gz
+          mkdir ${{ runner.temp }}/wasi-sdk
+          tar -xzf ${{ runner.temp }}/wasi-sdk.tar.gz -C ${{ runner.temp }}/wasi-sdk --strip-components=1
+          rm ${{ runner.temp }}/wasi-sdk.tar.gz
+
+      - name: Set up Binaryen
+        run: |
+          curl -Lo ${{ runner.temp }}/binaryen.tar.gz https://github.com/WebAssembly/binaryen/releases/download/version_126/binaryen-version_126-x86_64-linux.tar.gz
+          mkdir ${{ runner.temp }}/binaryen
+          tar -xzf ${{ runner.temp }}/binaryen.tar.gz -C ${{ runner.temp }}/binaryen --strip-components=1
+          rm ${{ runner.temp }}/binaryen.tar.gz
+
+      - name: Build stage 1
+        run: |
+          cd libretro
+          CLICOLOR_FORCE=1 make -j $(nproc) WASI_SDK=${{ runner.temp }}/wasi-sdk WASM_OPT=${{ runner.temp }}/binaryen/bin/wasm-opt
+
+      - id: upload-artifact
+        name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage1.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ steps.short-sha.outputs.sha }}
+          path: libretro/build/libretro-stage1
+
+  wiiurpxtool:
+    name: wiiurpxtool
+    runs-on: ubuntu-latest
+    container: alpine:latest
+    outputs:
+      artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
+    steps:
+      - name: Install dependencies
+        run: |
+          apk update
+          apk add build-base git zlib-dev zlib-static cmake ninja
+
+      - name: Build wiiurpxtool
+        run: |
+          mkdir wiiurpxtool-ng
+          cd wiiurpxtool-ng
+          git init
+          git remote add origin https://github.com/yawut/wiiurpxtool-ng
+          git fetch --depth 1 origin 682cc9f587dee507b400a307f5a0787efc5dcb72
+          git checkout 682cc9f587dee507b400a307f5a0787efc5dcb72
+          git submodule update --init --recursive
+          mv /usr/lib/libz.so /usr/lib/libz.so.backup
+          LDFLAGS='-static' cmake -G Ninja .
+          ninja -v
+          mv /usr/lib/libz.so.backup /usr/lib/libz.so
+          mv wiiurpxtool-ng wiiurpxtool
+
+      - id: upload-artifact
+        name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: wiiurpxtool
+          path: wiiurpxtool-ng
+
+  build-libretro-windows:
+    needs: build-libretro-stage1
+    name: LR Windows ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-mxe-win-cross-cores:gcc11
+      options: -u root
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: x86
+            arch_gcc: i686-w64-mingw32.static
+            cpu_family: x86
+            cpu: i686
+            endian: little
+          - arch_mkxpz: x86_64
+            arch_gcc: x86_64-w64-mingw32.static
+            cpu_family: x86_64
+            cpu: x86_64
+            endian: little
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ~/cross.toml
+            [binaries]
+            c = ['ccache', '${{ matrix.arch_gcc }}-gcc']
+            cpp = ['ccache', '${{ matrix.arch_gcc }}-g++']
+            windres = '${{ matrix.arch_gcc }}-windres'
+            ar = '${{ matrix.arch_gcc }}-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'windows'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file ~/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ matrix.arch_gcc }}-strip build/mkxp-z_libretro.dll && mv build/mkxp-z_libretro.dll ~/dist/mkxp-z_libretro.dll) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.windows.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-linux-gnu:
+    needs: build-libretro-stage1
+    name: LR GNU/Linux ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: armv6
+            arch_debian: armhf
+            cpu-family: arm
+            cpu: armv6zk
+            endian: little
+            distro: raspbian
+            suite: bullseye
+            cache: false
+          - arch_mkxpz: armv7
+            arch_debian: armhf
+            cpu-family: arm
+            cpu: armv7
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: armv7-neon
+            arch_debian: armhf
+            cpu-family: arm
+            cpu: armv7
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: arm64
+            arch_debian: arm64
+            cpu-family: aarch64
+            cpu: aarch64
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: i386
+            arch_debian: i386
+            cpu-family: x86
+            cpu: i386
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: powerpc
+            arch_debian: powerpc
+            cpu-family: ppc
+            cpu: powerpc
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: ppc64
+            arch_debian: ppc64
+            cpu-family: ppc64
+            cpu: powerpc64
+            endian: big
+            distro: debian
+            suite: sid
+            cache: false
+          - arch_mkxpz: power8le
+            arch_debian: ppc64el
+            cpu-family: ppc64
+            cpu: powerpc64le
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: riscv64
+            arch_debian: riscv64
+            cpu-family: riscv64
+            cpu: riscv64
+            endian: little
+            distro: ubuntu
+            suite: jammy
+            cache: false
+          - arch_mkxpz: s390x
+            arch_debian: s390x
+            cpu-family: s390x
+            cpu: s390x
+            endian: big
+            distro: ubuntu
+            suite: xenial
+            cache: false
+          - arch_mkxpz: x86_64
+            arch_debian: amd64
+            cpu-family: x86_64
+            cpu: x86_64
+            endian: little
+            distro: ubuntu
+            suite: xenial
+            cache: false
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ccache cmake git meson
+          if [ '${{ matrix.arch_debian }}' = 'ppc64' ]
+          then
+            # LLD doesn't support the original PowerPC ABI used by Debian's ppc64 architecture, so use mold instead
+            linker=mold
+            sudo apt install -y clang llvm mold
+          else
+            linker=lld
+            sudo apt install -y clang lld llvm
+          fi
+          echo "linker=$linker" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up sysroot
+        run: |
+          sudo apt install -y debootstrap gpg qemu-user-binfmt
+
+          keyrings="$(realpath keyrings)"
+
+          cd ${{ runner.temp }}
+
+          if [ '${{ matrix.distro }}' = 'debian' ]
+          then
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/debian-ports-2019.gpg" --force-check-sig ${{ matrix.suite }} sysroot http://snapshot.debian.org/archive/debian-ports/20190901T052020Z
+          elif [ '${{ matrix.distro }}' = 'raspbian' ]
+          then
+            sudo apt install -y curl
+            if curl --retry 5 -fIL http://raspbian.raspberrypi.org/raspbian/dists/${{ matrix.suite }}/InRelease
+            then
+              repo=http://raspbian.raspberrypi.org/raspbian
+            else
+              repo=http://legacy.raspbian.org/raspbian
+            fi
+            sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/raspbian.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+          elif [ '${{ matrix.distro }}' = 'ubuntu' ]
+          then
+            if [ '${{ matrix.cpu-family }}' = 'x86' ] || [ '${{ matrix.cpu-family }}' = 'x86_64' ]
+            then
+              repo=http://archive.ubuntu.com/ubuntu
+            else
+              repo=http://ports.ubuntu.com/ubuntu-ports
+            fi
+            if [ '${{ matrix.suite }}' = 'xenial' ] || [ '${{ matrix.suite }}' = 'bionic' ]
+            then
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+              sudo cp "$keyrings/ubuntu-toolchain-r.gpg" sysroot/
+              echo "deb $repo ${{ matrix.suite }}-updates main" | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+              echo 'deb [signed-by=/ubuntu-toolchain-r.gpg] http://ppa.launchpad.net/ubuntu-toolchain-r/test/ubuntu ${{ matrix.suite }} main' | sudo tee -a sysroot/etc/apt/sources.list > /dev/null
+            else
+              sudo debootstrap --arch=${{ matrix.arch_debian }} --include=gcc,g++ --variant=minbase --keyring="$keyrings/ubuntu.gpg" --force-check-sig ${{ matrix.suite }} sysroot $repo
+            fi
+          fi
+
+          fs_spec=$(od -N 32 -x /dev/urandom | cut -b 9- | tr -d ' \n') # 64 random lowercase hexadecimal digits
+          sudo mount -t devtmpfs $fs_spec sysroot/dev
+          sudo mount -t devpts $fs_spec sysroot/dev/pts
+          sudo mount -t tmpfs $fs_spec sysroot/dev/shm
+          sudo mount -t proc $fs_spec sysroot/proc
+          sudo mount -t tmpfs $fs_spec sysroot/tmp
+          sudo mount -t sysfs $fs_spec sysroot/sys
+          sudo rm -f sysroot/etc/resolv.conf
+          sudo cp /etc/resolv.conf sysroot/etc/
+
+          PATH=/usr/sbin:/usr/bin:/sbin:/bin sudo chroot sysroot /bin/bash -eo pipefail << 'EOF'
+            if [ -f /ubuntu-toolchain-r.gpg ]
+            then
+              apt update
+              apt install -y gcc-9 g++-9
+            fi
+            find /lib /usr/include /usr/lib -type l -exec ln -srf {} {} \; # Convert absolute symbolic links into relative symbolic links so that they still work after we exit the chroot jail
+          EOF
+
+          grep "^$fs_spec " /proc/mounts | cut -d ' ' -f 2 | sort -r | tr '\n' '\0' | xargs -0 -n 1 printf '%b\0' | xargs -0 -n 1 sudo umount
+
+      - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          target=${{ matrix.cpu }}-linux-gnu${{ case(matrix.cpu-family == 'arm', 'eabihf', '') }}
+          abi_flag=
+          if [ '${{ matrix.cpu-family }}' == 'ppc' ] || [ '${{ matrix.cpu-family }}' == 'ppc64' ]
+          then
+            # Ubuntu's version of Clang uses `-mabi=ieeelongdouble` by default,
+            # which causes linker errors with Ubuntu Xenial since the glibc in the sysroot is so old that it only supports `-mabi=ibmlongdouble`.
+            # Newer glibc versions support both `-mabi=ieeelongdouble` and `-mabi=ibmlongdouble`, so this won't cause issues with newer glibc.
+            abi_flag='-mabi=ibmlongdouble'
+          fi
+          if [ -n "$abi_flag" ]
+          then
+            abi_flag=", '$abi_flag'"
+          fi
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'clang', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            c_ld = '$linker'
+            cpp = ['ccache', 'clang++', '--sysroot=${{ runner.temp }}/sysroot', '--target=$target'$abi_flag]
+            cpp_ld = '$linker'
+            ar = 'llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = '${{ matrix.cpu-family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          if [ '${{ matrix.arch_mkxpz }}' = 'armv7-neon' ]
+          then
+            arm_neon=auto
+          else
+            arm_neon=disabled
+          fi
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=$arm_neon -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ${{ runner.temp }}/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-linux-gnu-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.linux-gnu.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
+
+  build-libretro-android:
+    needs: build-libretro-stage1
+    name: LR Android ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: armv7
+            arch_llvm: armv7a-linux-androideabi24
+            arch_cmake: armv7-a
+            cpu_family: arm
+            cpu: armv7
+            endian: little
+            cache: false
+          - arch_mkxpz: arm64
+            arch_llvm: aarch64-linux-android21
+            arch_cmake: aarch64
+            cpu_family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+          - arch_mkxpz: x86
+            arch_llvm: i686-linux-android24
+            arch_cmake: i686
+            cpu_family: x86
+            cpu: i686
+            endian: little
+            cache: false
+          - arch_mkxpz: x86_64
+            arch_llvm: x86_64-linux-android21
+            arch_cmake: x86_64
+            cpu_family: x86_64
+            cpu: x86_64
+            endian: little
+            cache: false
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+
+      - id: ndk
+        name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-android-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++', '--target=${{ matrix.arch_llvm }}']
+            ar = '${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'android'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+            [cmake]
+            CMAKE_SYSTEM_PROCESSOR = '${{ matrix.arch_cmake }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ${{ runner.temp }}/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro_android.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-android-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.android.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
+
+  build-libretro-webos:
+    needs: build-libretro-stage1
+    name: LR webOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+
+      - name: Set up webOS SDK
+        run: |
+          tag_name=$(curl -s https://api.github.com/repos/openlgtv/buildroot-nc4/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          curl -Lo ${{ runner.temp }}/webos-sdk.tar.gz https://github.com/openlgtv/buildroot-nc4/releases/download/$tag_name/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz
+          mkdir ${{ runner.temp }}/webos-sdk
+          tar -xzf ${{ runner.temp }}/webos-sdk.tar.gz -C ${{ runner.temp }}/webos-sdk --strip-components=1
+          rm ${{ runner.temp }}/webos-sdk.tar.gz
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: false
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-webos-
+          restore-keys: libretro-webos-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-gcc']
+            cpp = ['ccache', '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-g++']
+            ar = '${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'linux'
+            cpu_family = 'arm'
+            cpu = 'generic-armv7-a+neon'
+            endian = 'little'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Darm_neon=auto -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ${{ runner.temp }}/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && ${{ runner.temp }}/webos-sdk/bin/arm-webos-linux-gnueabi-strip build/mkxp-z_libretro.so && mv build/mkxp-z_libretro.so ${{ runner.temp }}/dist/mkxp-z_libretro.so) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-webos-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.webos.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
+
+  build-libretro-darwin:
+    needs: build-libretro-stage1
+    name: LR ${{ matrix.system_name }} ${{ matrix.arch_mkxpz }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system_name: macOS
+            system_mkxpz: macos
+            sdk: macosx
+            suffix: ""
+            arch_mkxpz: arm64
+            arch_llvm: arm64-apple-macos11.0 # macOS 11 is the first version of macOS with support for 64-bit ARM
+            cpu_family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+          - system_name: macOS
+            system_mkxpz: macos
+            sdk: macosx
+            suffix: ""
+            arch_mkxpz: x86_64
+            arch_llvm: x86_64-apple-macos10.7 # macOS 10.7 is the first version of macOS with support for thread-local storage, which we currently need
+            cpu_family: x86_64
+            cpu: x86_64
+            endian: little
+            cache: false
+          - system_name: iOS
+            system_mkxpz: ios
+            sdk: iphoneos
+            suffix: _ios
+            arch_mkxpz: arm64
+            arch_llvm: arm64-apple-ios10.0 # iOS 10 is the first version of iOS with support for 64-bit ARM
+            cpu_family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+          - system_name: tvOS
+            system_mkxpz: tvos
+            sdk: appletvos
+            suffix: _tvos
+            arch_mkxpz: arm64
+            arch_llvm: arm64-apple-tvos9.0 # tvOS 9 is the first version of tvOS with support for installing apps
+            cpu_family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+    steps:
+      - name: Install dependencies
+        run: |
+          brew install -q ccache cmake git meson
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-darwin-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            cpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objc = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            objcpp = ['ccache', '$(xcrun --sdk ${{ matrix.sdk }} --find clang++)', '--sysroot=$(xcrun --sdk ${{ matrix.sdk }} --show-sdk-path)', '--target=${{ matrix.arch_llvm }}']
+            ar = 'ar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'darwin'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ${{ runner.temp }}/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && strip -x build/mkxp-z_libretro.dylib && mv build/mkxp-z_libretro.dylib ${{ runner.temp }}/dist/mkxp-z_libretro${{ matrix.suffix }}.dylib) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-darwin-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.${{ matrix.system_mkxpz }}.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
+
+  build-libretro-emscripten:
+    needs: build-libretro-stage1
+    name: LR Emscripten ${{ matrix.threading }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - threading: threaded
+            cache: false
+          - threading: unthreaded
+            cache: false
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+          sudo apt install -y curl jq
+
+      - name: Set up Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.8
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download stage 1
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-stage1.outputs.artifact-id }}
+          path: libretro/build/libretro-stage1
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-
+          restore-keys: libretro-emscripten-${{ matrix.threading }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ${{ runner.temp }}/cross.toml
+            [binaries]
+            c = ['ccache', 'emcc']
+            cpp = ['ccache', 'em++']
+            ar = 'emar'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'emscripten'
+            cpu_family = 'wasm32'
+            cpu = 'wasm32'
+            endian = 'little'
+            [properties]
+            cmake_toolchain_file = '$(em-config EMSCRIPTEN_ROOT)/cmake/Modules/Platform/Emscripten.cmake'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          if [ '${{ matrix.threading }}' = 'threaded' ]
+          then
+            threaded=true
+          else
+            threaded=false
+          fi
+          CLICOLOR_FORCE=1 meson setup build --cross-file ${{ runner.temp }}/cross.toml --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Demscripten_threaded=$threaded
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ${{ runner.temp }}/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ${{ runner.temp }}) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-emscripten-${{ matrix.threading }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ${{ runner.temp }}
+          tag_name=$(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b "$tag_name"
+          mv mkxp-z_libretro.a retroarch/libretro_emscripten.a
+          cd retroarch
+          if [ '${{ matrix.threading }}' = 'threaded' ]
+          then
+            flags='HAVE_THREADS=1 PROXY_TO_PTHREAD=1 HAVE_AUDIOWORKLET=1 HAVE_RWEBAUDIO=0 HAVE_AL=0 HAVE_WASMFS=1 HAVE_EXTRA_WASMFS=1'
+          else
+            flags='HAVE_THREADS=0 PROXY_TO_PTHREAD=0 HAVE_AUDIOWORKLET=0 HAVE_RWEBAUDIO=1 HAVE_AL=1 HAVE_WASMFS=0 HAVE_EXTRA_WASMFS=0'
+          fi
+          CLICOLOR_FORCE=1 emmake make -f Makefile.emscripten LIBRETRO=mkxp-z $flags
+          mv mkxp-z_libretro.wasm ${{ runner.temp }}/dist/mkxp-z_libretro.wasm
+          mv mkxp-z_libretro.js ${{ runner.temp }}/dist/mkxp-z_libretro.js
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.emscripten.${{ matrix.threading }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}
+          path: ${{ runner.temp }}/dist
+
+  build-libretro-ps3:
+    needs: build-libretro-stage1
+    name: LR PlayStation 3
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-psl1ght:latest
+      options: -u root
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps3.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          mv mkxp-z_libretro.a retroarch/libretro_psl1ght.a
+          cd retroarch
+          CLICOLOR_FORCE=1 make -f Makefile.psl1ght LIBRETRO=mkxp-z
+          mv retroarch_psl1ght.self ~/dist/mkxp-z_libretro_psl1ght.self
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.ps3.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-3ds:
+    needs: build-libretro-stage1
+    name: LR Nintendo 3DS
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-devkitpro:latest
+      options: -u root
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-3ds.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          mv mkxp-z_libretro.a retroarch/libretro_ctr.a
+          cd retroarch
+          CLICOLOR_FORCE=1 make -f Makefile.ctr LIBRETRO=mkxp-z USE_CTRULIB_2=1
+          mv retroarch_3ds.cia ~/dist/mkxp-z_libretro.cia
+          mv retroarch_3ds.3dsx ~/dist/mkxp-z_libretro.3dsx
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.3ds.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-vita:
+    needs: build-libretro-stage1
+    name: LR PlayStation Vita
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-vita:latest
+      options: -u root
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-vita.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          mv mkxp-z_libretro.a retroarch/libretro_vita.a
+          cd retroarch
+          CLICOLOR_FORCE=1 make -f Makefile.vita LIBRETRO=mkxp-z
+          mv retroarch_vita.self ~/dist/mkxp-z_libretro_vita.self
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.vita.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-wiiu:
+    needs:
+      - build-libretro-stage1
+      - wiiurpxtool
+    name: LR Wii U
+    runs-on: ubuntu-latest
+    container:
+      # We're supposed to use libretro-build-wiiu, but that currently has a really old version of devkitPPC that doesn't support C++17, so it can't compile OpenAL Soft.
+      # Also, pre-C++17 versions of OpenAL Soft give linker errors when we try to build them for Wii U, so we can't just downgrade OpenAL Soft.
+      # The libretro-build-devkitpro image that we're using here instead currently has a newer version of devkitPPC that supports C++17 but lacks wiiurpxtool, which is why we need to separately install wiiurpxtool.
+      image: reallibretroretroarch/libretro-build-devkitpro:latest
+      options: -u root
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Download wiiurpxtool
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.wiiurpxtool.outputs.artifact-id }}, {
+              path: process.env.HOME,
+            });
+          '
+
+      - name: Install wiiurpxtool
+        run: |
+          if command -v wiiurpxtool
+          then
+            echo 'wiiurpxtool already installed'
+          else
+            mv ~/wiiurpxtool /usr/local/bin
+            chmod +x /usr/local/bin/wiiurpxtool
+            echo 'wiiurpxtool successfully installed'
+          fi
+          wiiurpxtool
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-wiiu.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          mv mkxp-z_libretro.a retroarch/libretro_wiiu.a
+          cd retroarch
+          CLICOLOR_FORCE=1 make -f Makefile.wiiu LIBRETRO=mkxp-z
+          mv retroarch_wiiu.rpx ~/dist/mkxp-z_libretro.rpx
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.wiiu.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-ps4:
+    needs: build-libretro-stage1
+    name: LR PlayStation 4
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-orbis:latest
+      options: -u root
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        run: |
+          apk add ccache git ninja python3
+          python3 -m ensurepip
+          python3 -m pip install cmake==4.0.3 meson
+          apk add gcc g++
+          apk add curl jq
+          apk add npm nodejs
+          npm install @actions/artifact@4 fast-glob@3
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-ps4.txt --buildtype release -Db_lto=false -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Build frontend
+        run: |
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          mv mkxp-z_libretro.a retroarch/libretro_orbis.a
+          cd retroarch
+          CLICOLOR_FORCE=1 make -f Makefile.orbis LIBRETRO=mkxp-z
+          mv retroarch_orbis.self ~/dist/mkxp-z_libretro_orbis.self
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.ps4.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '
+
+  build-libretro-switch:
+    needs: build-libretro-stage1
+    name: LR Nintendo Switch core
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-libnx-devkitpro:v4-10-0
+      options: -u root
+    outputs:
+      artifact-id: ${{ steps.upload-artifact.outputs.artifact-id }}
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download stage 1
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-stage1.outputs.artifact-id }}, {
+              path: "libretro/build/libretro-stage1",
+            });
+          '
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          CLICOLOR_FORCE=1 meson setup build --cross-file libretro/meson-switch.txt --buildtype release -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true
+
+      - name: Build core
+        id: build
+        run: |
+          mkdir ~/dist
+          exit_code=0
+          (CLICOLOR_FORCE=1 ninja -C build -v && mv build/mkxp-z_libretro.a ~/dist/libretro_libnx.a) || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - id: upload-artifact
+        name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            const {id, size} = await artifact.uploadArtifact(
+              "libretro_libnx.a.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `artifact-id=${id}`);
+          '
+
+  build-libretro-switch-frontend:
+    needs:
+      - build-libretro-stage1
+      - build-libretro-switch
+    name: LR Nintendo Switch frontend ${{ matrix.type }}
+    runs-on: ubuntu-latest
+    container:
+      image: reallibretroretroarch/libretro-build-libnx-devkitpro:v4-10-0
+      options: -u root
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - type: standard
+          - type: bootstrap
+    steps:
+      - name: Expose Actions environment
+        uses: white-axe/expose-actions-environment@v1
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          curl -Lo ~/Miniforge3.sh "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
+          bash ~/Miniforge3.sh -b -p ~/miniforge3
+          source ~/miniforge3/etc/profile.d/conda.sh
+          conda install -y ccache cmake git meson
+          conda install -y jq
+          conda install -y nodejs=22
+          PATH="$HOME/miniforge3/bin:$PATH" npm install @actions/artifact@4 fast-glob@3
+          echo "$HOME/miniforge3/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout repository
+        uses: taiki-e/checkout-action@v1
+
+      - name: Download core
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            const artifact = new DefaultArtifactClient();
+            await artifact.downloadArtifact(${{ needs.build-libretro-switch.outputs.artifact-id }}, {
+              path: "libretro_libnx",
+            });
+          '
+
+      - name: Build frontend
+        run: |
+          mkdir ~/dist
+          mv libretro_libnx/libretro_libnx.a ~
+          tag_name=$(curl -s https://api.github.com/repos/libretro/RetroArch/releases/latest -H 'Authorization: Bearer ${{ github.token }}' -H 'X-GitHub-Api-Version: 2022-11-28' | jq -r '.tag_name')
+          if [ "$tag_name" = 'v1.22.2' ]
+          then
+            mv libretro/retroarch-pr18459.patch ~
+          fi
+          if [ '${{ matrix.type }}' = 'bootstrap' ]
+          then
+            mv libretro/switch-bootstrap ~
+          fi
+          cd ~
+          git clone https://github.com/libretro/RetroArch retroarch --depth 1 -b $tag_name
+          mv libretro_libnx.a retroarch/
+          cd retroarch
+          if [ "$tag_name" = 'v1.22.2' ]
+          then
+            git apply ~/retroarch-pr18459.patch
+          fi
+          if [ '${{ matrix.type }}' = 'bootstrap' ]
+          then
+            git apply ~/switch-bootstrap/switch-bootstrap.patch
+            CLICOLOR_FORCE=1 make -f Makefile.libnx LIBRETRO=mkxp-z
+            /opt/devkitpro/devkitA64/bin/aarch64-none-elf-strip retroarch_switch.elf
+            mv retroarch_switch.elf ~/dist/mkxp-z_libretro_libnx.elf
+          else
+            CLICOLOR_FORCE=1 make -f Makefile.libnx LIBRETRO=mkxp-z
+            mv retroarch_switch.nro ~/dist/mkxp-z_libretro_libnx.nro
+          fi
+
+      - name: Upload artifact
+        run: |
+          node --input-type=module -e '
+            import {DefaultArtifactClient} from "@actions/artifact";
+            import fg from "fast-glob";
+            process.chdir(process.env.HOME + "/dist");
+            const artifact = new DefaultArtifactClient();
+            await artifact.uploadArtifact(
+              "mkxp-z_libretro.switch.${{ matrix.type }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-stage1.outputs.sha }}",
+              fg.globSync("**"),
+              ".",
+            );
+          '

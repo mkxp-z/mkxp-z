@@ -1,0 +1,11 @@
+[binaries]
+c = ['ccache', '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-gcc']
+cpp = ['ccache', '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-g++']
+ar = '/opt/devkitpro/devkitPPC/bin/powerpc-eabi-ar'
+cmake = 'cmake'
+
+[host_machine]
+system = 'none'
+cpu_family = 'ppc'
+cpu = 'powerpc'
+endian = 'big'

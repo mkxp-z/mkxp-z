@@ -9,9 +9,20 @@ patch_url = https://wrapdb.mesonbuild.com/v2/openal-soft_1.24.3-2/get_patch
 patch_hash = 6642f3f3321f3d00633547e3abc06657ca4e22124b6593da7bddd4d9593ccc2b
 wrapdb_version = 1.24.3-2
 diff_files =
-    openal-soft-bsd.patch,
+    openal-soft-0001-no-exceptions.patch,
+    openal-soft-assert.patch,
+    openal-soft-atomic.patch,
+    openal-soft-constexpr.patch,
     openal-soft-cpp-standard.patch,
+    openal-soft-emscripten-setschedparam.patch,
+    openal-soft-emscripten-symbol-conflict.patch,
+    openal-soft-event-thread.patch,
+    openal-soft-filesystem.patch,
+    openal-soft-gcc7.patch,
     openal-soft-info.patch,
+    openal-soft-int32.patch,
+    openal-soft-mkxp-polyfill.patch,
+    openal-soft-null.patch,
     openal-soft-partial-dependency.patch,
     openal-soft-simd.patch,
     end-of-diff-files.patch

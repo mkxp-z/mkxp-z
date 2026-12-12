@@ -1,0 +1,49 @@
+# Disables OpenAL Soft's null and wave backends in libretro builds since they fail to compile for PlayStation 3.
+
+--- a/alc/alc.cpp
++++ b/alc/alc.cpp
+@@ -215,7 +215,9 @@ struct BackendInfo {
+     const char *name;
+     BackendFactory& (*getFactory)();
+ };
+-
++#ifdef MKXPZ_RETRO
++std::array<BackendInfo, 0> BackendList{};
++#else
+ std::array BackendList{
+ #if HAVE_PIPEWIRE
+     BackendInfo{"pipewire", PipeWireBackendFactory::getFactory},
+@@ -274,7 +276,7 @@ std::array BackendList{
+     BackendInfo{"wave", WaveBackendFactory::getFactory},
+ #endif
+ };
+-
++#endif
+ BackendFactory *PlaybackFactory{};
+ BackendFactory *CaptureFactory{};
+ 
+--- a/meson.build
++++ b/meson.build
+@@ -227,8 +227,8 @@ alc_sources = files(
+ alc_sources += files(
+   'alc/backends/base.cpp',
+   'alc/backends/loopback.cpp',
+-  'alc/backends/null.cpp',
+-  'alc/backends/wave.cpp',
++  'mkxp-alc-backends-null-stub.cpp',
++  'mkxp-alc-backends-wave-stub.cpp',
+   # Default backends, always available
+ )
+ 
+--- /dev/null
++++ b/mkxp-alc-backends-null-stub.cpp
+@@ -0,0 +1,3 @@
++#ifndef MKXPZ_RETRO // Only compile alc/backends/null.cpp if this is a non-libretro build of mkxp-z, since this file has issues compiling for PlayStation 3
++#  include "alc/backends/null.cpp"
++#endif // MKXPZ_RETRO
+--- /dev/null
++++ b/mkxp-alc-backends-wave-stub.cpp
+@@ -0,0 +1,3 @@
++#ifndef MKXPZ_RETRO // Only compile alc/backends/wave.cpp if this is a non-libretro build of mkxp-z, since this file has issues compiling for PlayStation 3
++#  include "alc/backends/wave.cpp"
++#endif // MKXPZ_RETRO

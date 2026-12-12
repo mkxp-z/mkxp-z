@@ -1,0 +1,8 @@
+[wrap-file]
+source_url = https://github.com/boostorg/assert/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = assert-boost-1.90.0.tar.gz
+source_hash = 1f48f929e69146db222fdf9538ec81c7cbd3ca88b94343644942b477031a3bba
+directory = assert-boost-1.90.0
+patch_directory = boost_assert
+diff_files =
+    end-of-diff-files.patch

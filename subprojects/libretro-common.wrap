@@ -1,0 +1,9 @@
+[wrap-file]
+# When updating this dependency, the version also needs to be updated at the top of subprojects/packagefiles/libretro-common/meson.build
+source_url = https://github.com/libretro/libretro-common/archive/7caf0cd9448d5d745924c7e64e7365fb61ecda55.tar.gz
+source_filename = libretro-common-7caf0cd9448d5d745924c7e64e7365fb61ecda55.tar.gz
+source_hash = 80cf4e35f0f583abb04f4a58d4a532f8b0f870603fc58d8d33101d63bbe20c6b
+directory = libretro-common-7caf0cd9448d5d745924c7e64e7365fb61ecda55
+patch_directory = libretro-common
+diff_files =
+    end-of-diff-files.patch

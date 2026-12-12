@@ -42,10 +42,23 @@ if have_extra_shaders
     embedded_shaders += 'xbrz.frag'
 endif
 
-foreach shader : embedded_shaders
-    global_dependencies += declare_dependency(sources: custom_target(
-        '@0@.xxd'.format(shader),
-        output: '@0@.xxd'.format(shader),
-        command: [embedtool, files(shader), '@OUTPUT@', 'mkxp_shader_@0@'.format(shader.replace('.', '_'))],
-    ))
+embedded_shaders_f = files(embedded_shaders)
+
+embedded_shaders_dep_sources = []
+
+count = 0
+foreach file : embedded_shaders_f
+    embedded_shaders_dep_sources += custom_target(embedded_shaders[count],
+        input: file,
+        output: '@0@.xxd'.format(embedded_shaders[count]),
+        command: [
+            embedtool,
+            '@INPUT@',
+            '@OUTPUT@',
+            'mkxp_shader_@0@'.format(embedded_shaders[count].replace('.', '_')),
+        ],
+        )
+    count += 1
 endforeach
+
+global_dependencies += declare_dependency(sources: embedded_shaders_dep_sources)

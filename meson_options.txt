@@ -13,6 +13,12 @@ option('steamshim_debug', type: 'boolean', value: false, description: 'Whether t
 
 option('gfx_backend', type: 'combo', value: 'auto', choices: ['auto', 'gl', 'gles'], description: 'Graphics rendering API to use by default; it can still be changed at run time by explicitly setting the environment variable SDL_OPENGL_ES_DRIVER to 0 (for OpenGL) or 1 (for OpenGL ES)')
 
+option('libretro', type: 'boolean', value: false, description: 'Build a libretro core instead of an executable')
+option('libretro_stage1_path', type: 'string', value: 'libretro/build/libretro-stage1', description: 'Path to libretro-stage1 for libretro builds')
+option('libretro_save_states', type: 'boolean', value: true, description: 'Enable support for save states in libretro builds')
+
+option('emscripten_threaded', type: 'boolean', value: true, description: 'Enable multithreading support in libretro Emscripten builds')
+
 option('dist_subprojects', type: 'combo', value: 'all', choices: ['all', 'needed', 'none'], description: 'Determines which subprojects should be included in the source tarball created by \'meson dist\'. \'all\' means include the source code from all subprojects, even ones that are not used in the current build configuration. \'needed\' means include only the source code for subprojects needed for the current build configuration (i.e. this will exclude subprojects corresponding to disabled dependencies as well as dependencies that are pulled from the system rather then vendored). \'none\' means do not include any subproject code.')
 
 option('aarch64_neon', type: 'feature', value: 'auto', description: 'Enable support for NEON intrinsics when building for 64-bit ARM architecture')
@@ -52,6 +58,7 @@ option('default_system', type: 'feature', value: 'disabled', description: 'If th
 
 option('alsa_system', type: 'feature', value: 'auto', description: 'Use the system version of the ALSA library instead of the vendored version')
 option('dbus_system', type: 'feature', value: 'auto', description: 'Use the system version of the D-Bus client library instead of the vendored version')
+option('flac_system', type: 'feature', value: 'auto', description: 'Use the system version of FLAC instead of the vendored version')
 option('fluidsynth_system', type: 'feature', value: 'auto', description: 'Use the system version of FluidSynth instead of the vendored version')
 option('fmt_system', type: 'feature', value: 'auto', description: 'Use the system version of {fmt} instead of the vendored version')
 option('freetype_system', type: 'feature', value: 'auto', description: 'Use the system version of FreeType instead of the vendored version')
@@ -63,13 +70,17 @@ option('jack_system', type: 'feature', value: 'auto', description: 'Use the syst
 option('libdecor_system', type: 'feature', value: 'auto', description: 'Use the system version of libdecor instead of the vendored version')
 option('libdrm_system', type: 'feature', value: 'auto', description: 'Use the system version of libdrm instead of the vendored version')
 option('libffi_system', type: 'feature', value: 'auto', description: 'Use the system version of libffi instead of the vendored version')
+option('libidn_system', type: 'feature', value: 'auto', description: 'Use the system version of libidn instead of the vendored version')
 option('libinotify_system', type: 'feature', value: 'auto', description: 'Use the system version of libinotify instead of the vendored version')
+option('libsndfile_system', type: 'feature', value: 'auto', description: 'Use the system version of libsndfile instead of the vendored version')
 option('libudev_system', type: 'feature', value: 'auto', description: 'Use the system version of libudev instead of the vendored version')
 option('libxkbcommon_system', type: 'feature', value: 'auto', description: 'Use the system version of libxkbcommon instead of the vendored version')
 option('libyaml_system', type: 'feature', value: 'auto', description: 'Use the system version of libYAML instead of the vendored version')
+option('mpg123_system', type: 'feature', value: 'auto', description: 'Use the system version of mpg123 instead of the vendored version')
 option('ogg_system', type: 'feature', value: 'auto', description: 'Use the system version of Ogg instead of the vendored version')
 option('openal_system', type: 'feature', value: 'auto', description: 'Use the system version of OpenAL instead of the vendored version')
 option('openssl_system', type: 'feature', value: 'auto', description: 'Use the system version of OpenSSL instead of the vendored version')
+option('opus_system', type: 'feature', value: 'auto', description: 'Use the system version of Opus instead of the vendored version')
 option('physfs_system', type: 'feature', value: 'auto', description: 'Use the system version of PhysFS instead of the vendored version')
 option('pipewire_system', type: 'feature', value: 'auto', description: 'Use the system version of the PipeWire client library instead of the vendored version')
 option('pixman_system', type: 'feature', value: 'auto', description: 'Use the system version of Pixman instead of the vendored version')
