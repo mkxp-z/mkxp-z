@@ -2483,7 +2483,7 @@ jobs:
 
       - name: Show ccache statistics
         run: |
-          ccache --show-stats --verbose
+          ccache --show-stats
 
       - name: Check build status
         run: |
