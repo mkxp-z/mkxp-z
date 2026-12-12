@@ -1,0 +1,20 @@
+# Adds curly braces around an if/else statement in common/pffft.cpp.
+# Otherwise, this code does not compile in build configurations where `assert()` is an empty define, like if `-DNDEBUG` is defined, or always in PlayStation 4 builds.
+
+--- a/common/pffft.cpp
++++ b/common/pffft.cpp
+@@ -1480,11 +1480,11 @@ PFFFTSetupPtr pffft_new_setup(unsigned int N, pffft_transform_t transform)
+      * and 32 for real FFTs -- a lot of stuff would need to be rewritten to
+      * handle other cases (or maybe just switch to a scalar fft, I don't know..)
+      */
+-    if(transform == PFFFT_REAL)
++    if(transform == PFFFT_REAL) {
+         assert((N%(2*SimdSize*SimdSize)) == 0);
+-    else
++    } else {
+         assert((N%(SimdSize*SimdSize)) == 0);
+-
++    }
+     const uint Ncvec{(transform == PFFFT_REAL ? N/2 : N) / SimdSize};
+ 
+     const size_t storelen{std::max(offsetof(PFFFT_Setup, end) + 2_zu*Ncvec*sizeof(v4sf),
