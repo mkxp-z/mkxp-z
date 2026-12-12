@@ -1390,26 +1390,6 @@ else
     global_link_args += ['-static-libstdc++', have_any_thread and compilers['c'].find_library('pthread', required: false).found() ? '-lpthread' : []]
 endif
 
-if is_libretro
-    # If possible, put all functions and data objects in their own sections to allow the linker to remove dead code
-    if host_system not in ['windows', 'cygwin']
-        if compilers['c'].has_argument('-ffunction-sections')
-            global_args += '-ffunction-sections'
-        endif
-        if compilers['c'].has_argument('-fdata-sections')
-            global_args += '-fdata-sections'
-        endif
-    endif
-    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--gc-sections')
-        global_link_args += '-Wl,--gc-sections'
-    endif
-
-    # If possible, stop the linker from reexporting the symbols from the static libraries we use (e.g. zlib)
-    if not core_is_static and compilers['cpp'].has_link_argument('-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T') # Only works with GNU linker and LLVM linker
-        global_link_args += '-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T'
-    endif
-endif
-
 global_args += '-DMKXPZ_ALCDEVICE=ALCdevice'
 
 

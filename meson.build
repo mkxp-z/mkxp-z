@@ -135,6 +135,28 @@ if is_orbisdev
     link_test_args += '-r'
 endif
 
+if is_libretro
+    # If possible, put all functions and data objects in their own sections to allow the linker to remove dead code
+    if host_system not in ['windows', 'cygwin']
+        add_global_arguments(meson.get_compiler('c').first_supported_argument('-ffunction-sections'), language: 'c')
+        extra_base_cflags += meson.get_compiler('c').first_supported_argument('-ffunction-sections')
+        add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-ffunction-sections'), language: 'cpp')
+        extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-ffunction-sections')
+        add_global_arguments(meson.get_compiler('c').first_supported_argument('-fdata-sections'), language: 'c')
+        extra_base_cflags += meson.get_compiler('c').first_supported_argument('-fdata-sections')
+        add_global_arguments(meson.get_compiler('cpp').first_supported_argument('-fdata-sections'), language: 'cpp')
+        extra_base_cppflags += meson.get_compiler('cpp').first_supported_argument('-fdata-sections')
+    endif
+    if not core_is_static and meson.get_compiler('cpp').has_link_argument('-Wl,--gc-sections')
+        global_link_args += '-Wl,--gc-sections'
+    endif
+
+    # If possible, stop the linker from reexporting the symbols from the static libraries we use (e.g. zlib)
+    if not core_is_static and meson.get_compiler('cpp').has_link_argument('-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T') # Only works with GNU linker and LLVM linker
+        global_link_args += '-Wl,--version-script,' + meson.project_source_root() / 'libretro/link.T'
+    endif
+endif
+
 mkxp_polyfill_config = configuration_data()
 mkxp_polyfill_includes = []
 
