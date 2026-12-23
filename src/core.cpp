@@ -273,12 +273,16 @@ namespace mkxp_retro {
         if (width == av_info.geometry.base_width && height == av_info.geometry.base_height) {
             return;
         }
-        av_info.geometry.max_width = av_info.geometry.base_width = width;
-        av_info.geometry.max_height = av_info.geometry.base_height = height;
-        if ((float)width / (float)height != av_info.geometry.aspect_ratio) {
-            av_info.geometry.aspect_ratio = (float)width / (float)height;
-            environment(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
-        } else if (!environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &av_info.geometry)) {
+        av_info.geometry.base_width = width;
+        av_info.geometry.base_height = height;
+        float aspect_ratio = (float)width / (float)height;
+        bool need_set_system_av_info = aspect_ratio != av_info.geometry.aspect_ratio
+            || width > av_info.geometry.max_width
+            || height > av_info.geometry.max_height;
+        av_info.geometry.max_width = std::max(av_info.geometry.max_width, width);
+        av_info.geometry.max_height = std::max(av_info.geometry.max_height, height);
+        av_info.geometry.aspect_ratio = aspect_ratio;
+        if (need_set_system_av_info || !environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &av_info.geometry)) {
             environment(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
         }
     }
