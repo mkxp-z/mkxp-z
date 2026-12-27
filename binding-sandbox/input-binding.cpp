@@ -684,7 +684,7 @@ static VALUE get_text_input(VALUE self) {
 }
 
 static VALUE set_text_input(VALUE self, VALUE value) {
-    mkxp_retro::input->setTextInputMode(value);
+    mkxp_retro::input->setTextInputMode(SANDBOX_VALUE_TO_BOOL(value));
     return value;
 }
 
