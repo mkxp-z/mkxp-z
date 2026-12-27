@@ -1247,6 +1247,7 @@ struct InputPrivate
         scrollV(0),
         mouseInWindow(false),
         keyboardStates {},
+        keyboardStatesOld {},
         buttonStates {},
         buttonStatesOld {},
         dir4(0),
