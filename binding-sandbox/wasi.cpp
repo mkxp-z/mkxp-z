@@ -4231,7 +4231,7 @@ extern "C" uint32_t WASI_FUNCTION(WASIP1_INTERFACE, random_get)(struct WASIP1_IN
 // wasi:sockets
 ////////////////////////////////////////////////////////////////////////////////
 
-extern "C" wasm_resource_t WASI_FUNCTION(WASIP2_INTERFACE_SOCKETS_INSTANCE_NETWORK, instance0x2Dnetwork)(struct WASIP2_INTERFACE_SOCKETS_INTSTANCE_NETWORK *wasi) {
+extern "C" wasm_resource_t WASI_FUNCTION(WASIP2_INTERFACE_SOCKETS_INSTANCE_NETWORK, instance0x2Dnetwork)(struct WASIP2_INTERFACE_SOCKETS_INSTANCE_NETWORK *wasi) {
     LOG_PRINT(RETRO_LOG_DEBUG, WASIP2_INTERFACESTRING_SOCKETS_INSTANCE_NETWORK "::instance-network()\n");
     LOG_PRINT(RETRO_LOG_DEBUG, "WASI resource created: network(1)\n");
     return 1;
