@@ -538,7 +538,7 @@ static VALUE unmount(int32_t argc, wasm_ptr_t argv, VALUE self) {
     return SANDBOX_NIL;
 }
 
-static VALUE file_exists(VALUE self, VALUE value) {
+static VALUE file_exist(VALUE self, VALUE value) {
     struct coro : boost::asio::coroutine {
         typedef decl_slots<wasm_ptr_t> slots;
 
@@ -847,7 +847,7 @@ void sandbox_binding_init::operator()() {
         SANDBOX_AWAIT(rb_define_module_function, system_module, "reload_cache", (VALUE (*)(ANYARGS))reload_cache, 0);
         SANDBOX_AWAIT(rb_define_module_function, system_module, "mount", (VALUE (*)(ANYARGS))mount, -1);
         SANDBOX_AWAIT(rb_define_module_function, system_module, "unmount", (VALUE (*)(ANYARGS))unmount, -1);
-        SANDBOX_AWAIT(rb_define_module_function, system_module, "file_exists?", (VALUE (*)(ANYARGS))file_exists, 1);
+        SANDBOX_AWAIT(rb_define_module_function, system_module, "file_exist?", (VALUE (*)(ANYARGS))file_exist, 1);
         SANDBOX_AWAIT(rb_define_module_function, system_module, "launch", (VALUE (*)(ANYARGS))launch, 2);
 
         SANDBOX_AWAIT(rb_define_module_function, system_module, "default_font_family=", (VALUE (*)(ANYARGS))default_font_family, 1);
