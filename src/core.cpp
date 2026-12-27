@@ -250,6 +250,7 @@ namespace mkxp_retro {
     retro_input_state_t input_state;
     struct retro_hw_render_callback hw_render;
     bool keyboard_state[RETROK_LAST];
+    uint16_t keyboard_modifiers;
     bool input_polled;
     unsigned int sample_rate;
 
@@ -1514,9 +1515,11 @@ extern "C" RETRO_API void retro_init() {
             if (keycode < RETROK_LAST) {
                 keyboard_state[keycode] = down;
             }
+            keyboard_modifiers = key_modifiers;
         }
     };
     std::memset(keyboard_state, 0, sizeof keyboard_state);
+    keyboard_modifiers = 0;
     environment(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, (void *)&keyboard);
 }
 

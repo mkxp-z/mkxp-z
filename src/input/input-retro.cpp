@@ -1205,6 +1205,7 @@ struct InputPrivate
     uint32_t scrollV;
     bool mouseInWindow;
     bool keyboardStates[RETROK_LAST];
+    bool keyboardStatesOld[RETROK_LAST];
 
     uint8_t buttonStates[NUM_BUTTONCODES];
     uint8_t buttonStatesOld[NUM_BUTTONCODES];
@@ -1231,6 +1232,9 @@ struct InputPrivate
     double buttonRepeatTime;
 
     double last_update;
+
+    bool textInputMode;
+    std::string textInputBuffer;
 
     bool joypadMaskSupported;
 
@@ -1262,6 +1266,7 @@ struct InputPrivate
         buttonRepeatCount(0),
         buttonRepeatTime(0),
         last_update(0),
+        textInputMode(false),
         joypadMaskSupported(mkxp_retro::environment(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, nullptr))
     {
     }
@@ -1334,7 +1339,63 @@ struct InputPrivate
 
     void updateKeyboard()
     {
+        std::memcpy(keyboardStatesOld, keyboardStates, sizeof keyboardStates);
         std::memcpy(keyboardStates, mkxp_retro::keyboard_state, sizeof keyboardStates);
+
+        // TODO: Libretro doesn't have a text input API yet, but if it gets once eventually, we should use it rather than getting text input like this,
+        // since that would allow for using input method editors, dead keys, Alt codes,
+        // and dealing with keyboard layouts (e.g. if someone is using a Dvorak keyboard layout, the text input should use Dvorak but the scancodes should use QWERTY).
+        if (textInputMode && textInputBuffer.size() < 512)
+        {
+            bool isUppercase = (mkxp_retro::keyboard_modifiers & RETROKMOD_SHIFT) != 0;
+            if (keyboardStates[RETROK_SPACE] && !keyboardStatesOld[RETROK_SPACE]) textInputBuffer.push_back(' ');
+            if (keyboardStates[RETROK_0] && !keyboardStatesOld[RETROK_0]) textInputBuffer.push_back('0');
+            if (keyboardStates[RETROK_1] && !keyboardStatesOld[RETROK_1]) textInputBuffer.push_back('1');
+            if (keyboardStates[RETROK_2] && !keyboardStatesOld[RETROK_2]) textInputBuffer.push_back('2');
+            if (keyboardStates[RETROK_3] && !keyboardStatesOld[RETROK_3]) textInputBuffer.push_back('3');
+            if (keyboardStates[RETROK_4] && !keyboardStatesOld[RETROK_4]) textInputBuffer.push_back('4');
+            if (keyboardStates[RETROK_5] && !keyboardStatesOld[RETROK_5]) textInputBuffer.push_back('5');
+            if (keyboardStates[RETROK_6] && !keyboardStatesOld[RETROK_6]) textInputBuffer.push_back('6');
+            if (keyboardStates[RETROK_7] && !keyboardStatesOld[RETROK_7]) textInputBuffer.push_back('7');
+            if (keyboardStates[RETROK_8] && !keyboardStatesOld[RETROK_8]) textInputBuffer.push_back('8');
+            if (keyboardStates[RETROK_9] && !keyboardStatesOld[RETROK_9]) textInputBuffer.push_back('9');
+            if (keyboardStates[RETROK_KP0] && !keyboardStatesOld[RETROK_KP0]) textInputBuffer.push_back('0');
+            if (keyboardStates[RETROK_KP1] && !keyboardStatesOld[RETROK_KP1]) textInputBuffer.push_back('1');
+            if (keyboardStates[RETROK_KP2] && !keyboardStatesOld[RETROK_KP2]) textInputBuffer.push_back('2');
+            if (keyboardStates[RETROK_KP3] && !keyboardStatesOld[RETROK_KP3]) textInputBuffer.push_back('3');
+            if (keyboardStates[RETROK_KP4] && !keyboardStatesOld[RETROK_KP4]) textInputBuffer.push_back('4');
+            if (keyboardStates[RETROK_KP5] && !keyboardStatesOld[RETROK_KP5]) textInputBuffer.push_back('5');
+            if (keyboardStates[RETROK_KP6] && !keyboardStatesOld[RETROK_KP6]) textInputBuffer.push_back('6');
+            if (keyboardStates[RETROK_KP7] && !keyboardStatesOld[RETROK_KP7]) textInputBuffer.push_back('7');
+            if (keyboardStates[RETROK_KP8] && !keyboardStatesOld[RETROK_KP8]) textInputBuffer.push_back('8');
+            if (keyboardStates[RETROK_KP9] && !keyboardStatesOld[RETROK_KP9]) textInputBuffer.push_back('9');
+            if (keyboardStates[RETROK_a] && !keyboardStatesOld[RETROK_a]) textInputBuffer.push_back(isUppercase ? 'A' : 'a');
+            if (keyboardStates[RETROK_b] && !keyboardStatesOld[RETROK_b]) textInputBuffer.push_back(isUppercase ? 'B' : 'b');
+            if (keyboardStates[RETROK_c] && !keyboardStatesOld[RETROK_c]) textInputBuffer.push_back(isUppercase ? 'C' : 'c');
+            if (keyboardStates[RETROK_d] && !keyboardStatesOld[RETROK_d]) textInputBuffer.push_back(isUppercase ? 'D' : 'd');
+            if (keyboardStates[RETROK_e] && !keyboardStatesOld[RETROK_e]) textInputBuffer.push_back(isUppercase ? 'E' : 'e');
+            if (keyboardStates[RETROK_f] && !keyboardStatesOld[RETROK_f]) textInputBuffer.push_back(isUppercase ? 'F' : 'f');
+            if (keyboardStates[RETROK_g] && !keyboardStatesOld[RETROK_g]) textInputBuffer.push_back(isUppercase ? 'G' : 'g');
+            if (keyboardStates[RETROK_h] && !keyboardStatesOld[RETROK_h]) textInputBuffer.push_back(isUppercase ? 'H' : 'h');
+            if (keyboardStates[RETROK_i] && !keyboardStatesOld[RETROK_i]) textInputBuffer.push_back(isUppercase ? 'I' : 'i');
+            if (keyboardStates[RETROK_j] && !keyboardStatesOld[RETROK_j]) textInputBuffer.push_back(isUppercase ? 'J' : 'j');
+            if (keyboardStates[RETROK_k] && !keyboardStatesOld[RETROK_k]) textInputBuffer.push_back(isUppercase ? 'K' : 'k');
+            if (keyboardStates[RETROK_l] && !keyboardStatesOld[RETROK_l]) textInputBuffer.push_back(isUppercase ? 'L' : 'l');
+            if (keyboardStates[RETROK_m] && !keyboardStatesOld[RETROK_m]) textInputBuffer.push_back(isUppercase ? 'M' : 'm');
+            if (keyboardStates[RETROK_n] && !keyboardStatesOld[RETROK_n]) textInputBuffer.push_back(isUppercase ? 'N' : 'n');
+            if (keyboardStates[RETROK_o] && !keyboardStatesOld[RETROK_o]) textInputBuffer.push_back(isUppercase ? 'O' : 'o');
+            if (keyboardStates[RETROK_p] && !keyboardStatesOld[RETROK_p]) textInputBuffer.push_back(isUppercase ? 'P' : 'p');
+            if (keyboardStates[RETROK_q] && !keyboardStatesOld[RETROK_q]) textInputBuffer.push_back(isUppercase ? 'Q' : 'q');
+            if (keyboardStates[RETROK_r] && !keyboardStatesOld[RETROK_r]) textInputBuffer.push_back(isUppercase ? 'R' : 'r');
+            if (keyboardStates[RETROK_s] && !keyboardStatesOld[RETROK_s]) textInputBuffer.push_back(isUppercase ? 'S' : 's');
+            if (keyboardStates[RETROK_t] && !keyboardStatesOld[RETROK_t]) textInputBuffer.push_back(isUppercase ? 'T' : 't');
+            if (keyboardStates[RETROK_u] && !keyboardStatesOld[RETROK_u]) textInputBuffer.push_back(isUppercase ? 'U' : 'u');
+            if (keyboardStates[RETROK_v] && !keyboardStatesOld[RETROK_v]) textInputBuffer.push_back(isUppercase ? 'V' : 'v');
+            if (keyboardStates[RETROK_w] && !keyboardStatesOld[RETROK_w]) textInputBuffer.push_back(isUppercase ? 'W' : 'w');
+            if (keyboardStates[RETROK_x] && !keyboardStatesOld[RETROK_x]) textInputBuffer.push_back(isUppercase ? 'X' : 'x');
+            if (keyboardStates[RETROK_y] && !keyboardStatesOld[RETROK_y]) textInputBuffer.push_back(isUppercase ? 'Y' : 'y');
+            if (keyboardStates[RETROK_z] && !keyboardStatesOld[RETROK_z]) textInputBuffer.push_back(isUppercase ? 'Z' : 'z');
+        }
     }
 
     template <bool isScancode, bool isControllerButton> bool getMappedState(uint16_t buttonOrScancodeOrControllerButton)
@@ -1927,22 +1988,23 @@ int Input::getControllerPowerLevel()
 
 bool Input::getTextInputMode()
 {
-    return false;
+    return p->textInputMode;
 }
 
 void Input::setTextInputMode(bool mode)
 {
-
+    p->textInputMode = mode;
+    p->textInputBuffer.clear();
 }
 
 const char *Input::getText()
 {
-    return "";
+    return p->textInputBuffer.c_str();
 }
 
 void Input::clearText()
 {
-
+    p->textInputBuffer.clear();
 }
 
 std::string Input::getClipboardText()

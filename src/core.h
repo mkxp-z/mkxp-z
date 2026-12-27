@@ -43,6 +43,7 @@ namespace mkxp_retro {
     extern retro_input_state_t input_state;
     extern struct retro_hw_render_callback hw_render;
     extern bool keyboard_state[RETROK_LAST];
+    extern uint16_t keyboard_modifiers;
     extern bool input_polled;
     extern unsigned int sample_rate;
 
