@@ -88,6 +88,46 @@ struct get_button_arg : boost::asio::coroutine {
     }
 };
 
+struct get_scancode_arg : boost::asio::coroutine {
+    typedef decl_slots<wasm_ptr_t, ID> slots;
+
+    int32_t operator()(VALUE arg) {
+        BOOST_ASIO_CORO_REENTER (this) {
+            SANDBOX_AWAIT_S(1, rb_sym2id, arg);
+            SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
+            {
+                auto it = strToScancode.find((const char *)sb()->str(SANDBOX_SLOT(0)));
+                if (it != strToScancode.end()) {
+                    return it->second;
+                }
+            }
+            SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL scancode.", (const char *)sb()->str(SANDBOX_SLOT(0))));
+        }
+
+        return 0;
+    }
+};
+
+struct get_controller_button_arg : boost::asio::coroutine {
+    typedef decl_slots<wasm_ptr_t, ID> slots;
+
+    int32_t operator()(VALUE arg) {
+        BOOST_ASIO_CORO_REENTER (this) {
+            SANDBOX_AWAIT_S(1, rb_sym2id, arg);
+            SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
+            {
+                auto it = strToGCButton.find((const char *)sb()->str(SANDBOX_SLOT(0)));
+                if (it != strToGCButton.end()) {
+                    return it->second;
+                }
+            }
+            SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL Controller button.", (const char *)sb()->str(SANDBOX_SLOT(0))));
+        }
+
+        return 0;
+    }
+};
+
 static VALUE delta(VALUE self) {
     struct coro : boost::asio::coroutine {
         typedef decl_slots<double, VALUE> slots;
@@ -216,12 +256,18 @@ static VALUE time_(VALUE self, VALUE code) {
 
 static VALUE pressex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isPressedEx(SANDBOX_SLOT(0), false));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_scancode_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isPressedEx(SANDBOX_SLOT(1), false));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isPressedEx(SANDBOX_SLOT(1), true));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -233,12 +279,18 @@ static VALUE pressex(VALUE self, VALUE code) {
 
 static VALUE triggerex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isTriggeredEx(SANDBOX_SLOT(0), false));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_scancode_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isTriggeredEx(SANDBOX_SLOT(1), false));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isTriggeredEx(SANDBOX_SLOT(1), true));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -250,12 +302,18 @@ static VALUE triggerex(VALUE self, VALUE code) {
 
 static VALUE repeatex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isRepeatedEx(SANDBOX_SLOT(0), false));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_scancode_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isRepeatedEx(SANDBOX_SLOT(1), false));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isRepeatedEx(SANDBOX_SLOT(1), true));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -267,12 +325,18 @@ static VALUE repeatex(VALUE self, VALUE code) {
 
 static VALUE releaseex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isReleasedEx(SANDBOX_SLOT(0), false));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_scancode_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isReleasedEx(SANDBOX_SLOT(1), false));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isReleasedEx(SANDBOX_SLOT(1), true));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -288,8 +352,14 @@ static VALUE repeatcount(VALUE self, VALUE code) {
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(1, get_button_arg, code);
-                SANDBOX_SLOT(2) = mkxp_retro::input->repeatcount(SANDBOX_SLOT(1), false);
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_scancode_arg, code);
+                    SANDBOX_SLOT(2) = mkxp_retro::input->repeatcount(SANDBOX_SLOT(1), false);
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    SANDBOX_SLOT(2) = mkxp_retro::input->repeatcount(SANDBOX_SLOT(1), true);
+                }
                 SANDBOX_AWAIT_S(0, rb_ll2inum, SANDBOX_SLOT(2));
             }
 
@@ -306,8 +376,14 @@ static VALUE timeex(VALUE self, VALUE code) {
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(2, get_button_arg, code);
-                SANDBOX_SLOT(0) = mkxp_retro::input->repeatTimeEx(SANDBOX_SLOT(2), false);
+                SANDBOX_AWAIT_S(1, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(1))) {
+                    SANDBOX_AWAIT_S(2, get_scancode_arg, code);
+                    SANDBOX_SLOT(0) = mkxp_retro::input->repeatTimeEx(SANDBOX_SLOT(2), false);
+                } else {
+                    SANDBOX_AWAIT_S(2, rb_num2int, code);
+                    SANDBOX_SLOT(0) = mkxp_retro::input->repeatTimeEx(SANDBOX_SLOT(2), true);
+                }
                 SANDBOX_AWAIT_S(1, rb_float_new, SANDBOX_SLOT(0));
             }
 
@@ -465,12 +541,18 @@ static VALUE controller_raw_axes(VALUE self) {
 
 static VALUE controller_pressex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsPressedEx(SANDBOX_SLOT(0)));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_controller_button_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsPressedEx(SANDBOX_SLOT(1)));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsPressedEx(SANDBOX_SLOT(1)));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -482,12 +564,18 @@ static VALUE controller_pressex(VALUE self, VALUE code) {
 
 static VALUE controller_triggerex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsTriggeredEx(SANDBOX_SLOT(0)));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_controller_button_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsTriggeredEx(SANDBOX_SLOT(1)));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsTriggeredEx(SANDBOX_SLOT(1)));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -499,12 +587,18 @@ static VALUE controller_triggerex(VALUE self, VALUE code) {
 
 static VALUE controller_repeatex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsRepeatedEx(SANDBOX_SLOT(0)));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_controller_button_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsRepeatedEx(SANDBOX_SLOT(1)));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsRepeatedEx(SANDBOX_SLOT(1)));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -516,12 +610,18 @@ static VALUE controller_repeatex(VALUE self, VALUE code) {
 
 static VALUE controller_releaseex(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<int32_t> slots;
+        typedef decl_slots<VALUE, int32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(0, get_button_arg, code);
-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsReleasedEx(SANDBOX_SLOT(0)));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_controller_button_arg, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsReleasedEx(SANDBOX_SLOT(1)));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsReleasedEx(SANDBOX_SLOT(1)));
+                }
             }
 
             return SANDBOX_UNDEF;
@@ -537,8 +637,14 @@ static VALUE controller_repeatcount(VALUE self, VALUE code) {
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(1, get_button_arg, code);
-                SANDBOX_SLOT(2) = mkxp_retro::input->controllerRepeatcount(SANDBOX_SLOT(1));
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, get_controller_button_arg, code);
+                    SANDBOX_SLOT(2) = mkxp_retro::input->controllerRepeatcount(SANDBOX_SLOT(1));
+                } else {
+                    SANDBOX_AWAIT_S(1, rb_num2int, code);
+                    SANDBOX_SLOT(2) = mkxp_retro::input->controllerRepeatcount(SANDBOX_SLOT(1));
+                }
                 SANDBOX_AWAIT_S(0, rb_ll2inum, SANDBOX_SLOT(2));
             }
 
@@ -555,8 +661,14 @@ static VALUE controller_timeex(VALUE self, VALUE code) {
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
-                SANDBOX_AWAIT_S(2, get_button_arg, code);
-                SANDBOX_SLOT(0) = mkxp_retro::input->controllerRepeatTimeEx(SANDBOX_SLOT(2));
+                SANDBOX_AWAIT_S(1, rb_obj_is_kind_of, code, sb()->rb_cSymbol());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(1))) {
+                    SANDBOX_AWAIT_S(2, get_controller_button_arg, code);
+                    SANDBOX_SLOT(0) = mkxp_retro::input->controllerRepeatTimeEx(SANDBOX_SLOT(2));
+                } else {
+                    SANDBOX_AWAIT_S(2, rb_num2int, code);
+                    SANDBOX_SLOT(0) = mkxp_retro::input->controllerRepeatTimeEx(SANDBOX_SLOT(2));
+                }
                 SANDBOX_AWAIT_S(1, rb_float_new, SANDBOX_SLOT(0));
             }
 

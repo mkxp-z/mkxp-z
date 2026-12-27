@@ -72,6 +72,9 @@ enum SDL_JoystickPowerLevel
 	SDL_JOYSTICK_POWER_FULL = 4,
 	SDL_JOYSTICK_POWER_WIRED = 5,
 };
+
+extern std::unordered_map<std::string, int> strToScancode;
+extern std::unordered_map<std::string, int> strToGCButton;
 #else
 #include <SDL_gamecontroller.h>
 extern std::unordered_map<int, int> vKeyToScancode;
