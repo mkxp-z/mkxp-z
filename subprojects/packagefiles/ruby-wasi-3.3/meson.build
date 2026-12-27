@@ -65,6 +65,7 @@ ruby_exts = [
     'etc',
     'fcntl',
     'fiber',
+    'io/wait',
     'json',
     'json/generator',
     'json/parser',
@@ -75,6 +76,7 @@ ruby_exts = [
     'racc/cparse',
     'rbconfig/sizeof',
     'ripper',
+    subproject('common').get_variable('wasi_target') not in ['wasm32-wasip1', 'wasm32-wasip1-threads'] ? 'socket' : [], # WASI preview 1 doesn't have socket support, so we need to disable the socket extension when building for WASI preview 1 or Ruby will fail to build
     'stringio',
     'strscan',
     'monitor',
