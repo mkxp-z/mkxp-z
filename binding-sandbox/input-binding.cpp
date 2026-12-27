@@ -180,7 +180,7 @@ static VALUE release(VALUE self, VALUE code) {
 
 static VALUE count(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<VALUE, int32_t, int32_t> slots;
+        typedef decl_slots<VALUE, int32_t, uint32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
@@ -284,7 +284,7 @@ static VALUE releaseex(VALUE self, VALUE code) {
 
 static VALUE repeatcount(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<VALUE, int32_t, int32_t> slots;
+        typedef decl_slots<VALUE, int32_t, uint32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
@@ -533,7 +533,7 @@ static VALUE controller_releaseex(VALUE self, VALUE code) {
 
 static VALUE controller_repeatcount(VALUE self, VALUE code) {
     struct coro : boost::asio::coroutine {
-        typedef decl_slots<VALUE, int32_t, int32_t> slots;
+        typedef decl_slots<VALUE, int32_t, uint32_t> slots;
 
         VALUE operator()(VALUE self, VALUE code) {
             BOOST_ASIO_CORO_REENTER (this) {
