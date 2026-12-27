@@ -483,9 +483,9 @@ static VALUE controller_power_level(VALUE self) {
             VALUE operator()(VALUE self) { \
                 BOOST_ASIO_CORO_REENTER (this) { \
                     SANDBOX_AWAIT_S(0, rb_ary_new_capa, 2); \
-                    SANDBOX_AWAIT_S(1, rb_ll2inum, mkxp_retro::input->getControllerAxisValue(SDL_CONTROLLER_AXIS_##enum1)); \
+                    SANDBOX_AWAIT_S(1, rb_float_new, mkxp_retro::input->getControllerAxisValue(SDL_CONTROLLER_AXIS_##enum1) / 32767.0); \
                     SANDBOX_AWAIT(rb_ary_push, SANDBOX_SLOT(0), SANDBOX_SLOT(1)); \
-                    SANDBOX_AWAIT_S(1, rb_ll2inum, mkxp_retro::input->getControllerAxisValue(SDL_CONTROLLER_AXIS_##enum2)); \
+                    SANDBOX_AWAIT_S(1, rb_float_new, mkxp_retro::input->getControllerAxisValue(SDL_CONTROLLER_AXIS_##enum2) / 32767.0); \
                     SANDBOX_AWAIT(rb_ary_push, SANDBOX_SLOT(0), SANDBOX_SLOT(1)); \
                 } \
                 return SANDBOX_SLOT(0); \
