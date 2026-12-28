@@ -1404,6 +1404,7 @@ jobs:
           rm llvm-mingw.tar.xz
           mv llvm-mingw-$llvm_mingw_version ${{ runner.temp }}
           ${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/clang --version
+          echo "llvm_mingw_version=$llvm_mingw_version" >> "$GITHUB_ENV"
 
       - name: Checkout repository
         uses: actions/checkout@v7
