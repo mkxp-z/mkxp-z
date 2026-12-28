@@ -690,6 +690,12 @@ if not openal.found()
         'sse41': sse41,
     }
     openal = subproject('openal-soft', default_options: openal_options).get_variable('openal_dep')
+    if host_system in ['windows', 'cygwin'] and meson.get_compiler('cpp').compute_int('!!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)', prefix: '#include <winapifamily.h>', low: 0, high: 1) != 0
+        openal = [
+            openal,
+            meson.get_compiler('c').find_library('avrt'),
+        ]
+    endif
 endif
 global_dependencies += openal
 
