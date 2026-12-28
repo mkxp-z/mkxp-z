@@ -25,6 +25,7 @@ diff_files =
     openal-soft-null.patch,
     openal-soft-partial-dependency.patch,
     openal-soft-simd.patch,
+    openal-soft-uwp.patch,
     end-of-diff-files.patch
 
 [provide]

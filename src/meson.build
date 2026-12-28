@@ -1246,6 +1246,7 @@ if not fluidsynth.found()
         'enable-network': false,
         'enable-oss': false,
         'enable-dsound': false,
+        'enable-wasapi': false,
         'enable-waveout': false,
         'enable-winmidi': false,
         'enable-sdl3': false,
