@@ -1,0 +1,14 @@
+# The Meson wrap for OpenAL Soft checks if WASAPI is supporte by checking for the presence of wasapi.h.
+# However, there is no wasapi.h. The file it should be checking for is mmdeviceapi.h.
+
+--- a/meson.build
++++ b/meson.build
+@@ -273,7 +273,7 @@ cdata.set(
+ cdata.set(
+   'HAVE_WASAPI',
+   cpp.has_header(
+-    'wasapi.h',
++    'mmdeviceapi.h',
+     dependencies: mm_dep,
+   ),
+ )

@@ -14,6 +14,7 @@ diff_files =
     openal-soft-info.patch,
     openal-soft-partial-dependency.patch,
     openal-soft-simd.patch,
+    openal-soft-wasapi.patch,
     end-of-diff-files.patch
 
 [provide]
