@@ -1262,7 +1262,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch_mkxpz: x86
+          - arch_mkxpz: i686
             arch_gcc: i686-w64-mingw32.static
             cpu_family: x86
             cpu: i686
