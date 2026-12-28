@@ -1367,6 +1367,121 @@ jobs:
             );
           '
 
+  build-libretro-uwp:
+    needs: build-libretro-sandbox
+    name: LR UWP ${{ matrix.arch_mkxpz }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_mkxpz: arm64
+            cpu_family: aarch64
+            cpu: aarch64
+            endian: little
+            cache: false
+          - arch_mkxpz: i686
+            cpu_family: x86
+            cpu: i686
+            endian: little
+            cache: false
+          - arch_mkxpz: x86_64
+            cpu_family: x86_64
+            cpu: x86_64
+            endian: little
+            cache: false
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ccache cmake git meson
+          sudo apt install -y gcc g++
+
+          llvm_mingw_version=20260224-ucrt-ubuntu-22.04-x86_64
+          sudo apt install -y curl tar xz-utils
+          curl --retry 5 -Lo llvm-mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/$(echo $llvm_mingw_version | cut -f 1 -d -)/llvm-mingw-$llvm_mingw_version.tar.xz
+          tar -xJf llvm-mingw.tar.xz
+          rm llvm-mingw.tar.xz
+          mv llvm-mingw-$llvm_mingw_version ${{ runner.temp }}
+          ${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/clang --version
+          echo "llvm_mingw_version=$llvm_mingw_version" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download sandbox
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build-libretro-sandbox.outputs.artifact-id }}
+          path: build-sandbox
+
+      - name: Restore from cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: libretro-uwp-${{ matrix.arch_mkxpz }}-
+          restore-keys: libretro-uwp-${{ matrix.arch_mkxpz }}-
+
+      - name: Set up ccache
+        run: |
+          ccache --set-config=cache_dir="$(pwd)/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=1280MiB
+          ccache --zero-stats
+
+      - name: Configure core
+        run: |
+          sed 's/^  //' << EOF | tee -a ~/cross.toml
+            [binaries]
+            c = ['ccache', '${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/clang', '--target=${{ matrix.cpu }}-w64-mingw32', '-DWINAPI_FAMILY=WINAPI_FAMILY_APP', '-D_WIN32_WINNT=0x0a00']
+            cpp = ['ccache', '${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/clang++', '--target=${{ matrix.cpu }}-w64-mingw32', '-DWINAPI_FAMILY=WINAPI_FAMILY_APP', '-D_WIN32_WINNT=0x0a00']
+            windres = ['${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/llvm-windres', '--target=${{ matrix.cpu }}-w64-mingw32', '-DWINAPI_FAMILY=WINAPI_FAMILY_APP', '-D_WIN32_WINNT=0x0a00']
+            ar = '${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/llvm-ar'
+            strip = '${{ runner.temp }}/llvm-mingw-$llvm_mingw_version/bin/llvm-strip'
+            cmake = 'cmake'
+            [host_machine]
+            system = 'windows'
+            cpu_family = '${{ matrix.cpu_family }}'
+            cpu = '${{ matrix.cpu }}'
+            endian = '${{ matrix.endian }}'
+          EOF
+          echo '--------------------------------------------------------------------------------'
+          meson setup --prefix "$(pwd)/build/artifact" --cross-file ~/cross.toml --buildtype release -Dstrip=true -Db_lto=true -Dlibretro=true -Dlibretro_save_states=true -Dsandbox_path=build-sandbox build
+
+      - name: Build core
+        id: build
+        run: |
+          exit_code=0
+          CLICOLOR_FORCE=1 ninja -C build -v || exit_code=$?
+          echo exit-code=$exit_code >> "$GITHUB_OUTPUT"
+          date -u +time=%Y-%m-%dT%H:%M:%SZ >> "$GITHUB_OUTPUT"
+
+      - name: Save to cache
+        if: ${{ matrix.cache }}
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: libretro-uwp-${{ matrix.arch_mkxpz }}-${{ github.sha }}-${{ steps.build.outputs.time }}
+
+      - name: Show ccache statistics
+        run: |
+          ccache --show-stats --verbose
+
+      - name: Check build status
+        run: |
+          exit ${{ steps.build.outputs.exit-code }}
+
+      - name: Prepare artifact
+        run: |
+          meson install -C build --no-rebuild --tags mkxp-z
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mkxp-z_libretro.uwp.${{ matrix.arch_mkxpz }}.${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}-${{ needs.build-libretro-sandbox.outputs.sha }}
+          path: build/artifact
+
   build-libretro-linux-gnu:
     needs: build-libretro-sandbox
     name: LR GNU/Linux ${{ matrix.arch_mkxpz }}

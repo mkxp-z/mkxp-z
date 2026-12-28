@@ -1,0 +1,42 @@
+# Fixes compilation errors in OpenAL Soft when targeting UWP.
+
+--- a/common/dynload.cpp
++++ b/common/dynload.cpp
+@@ -12,7 +12,11 @@
+ void *LoadLib(const char *name)
+ {
+     std::wstring wname{utf8_to_wstr(name)};
++#if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)
+     return LoadLibraryW(wname.c_str());
++#else
++    return LoadPackagedLibrary(wname.c_str(), 0);
++#endif
+ }
+ void CloseLib(void *handle)
+ { FreeLibrary(static_cast<HMODULE>(handle)); }
+--- a/meson.build
++++ b/meson.build
+@@ -253,20 +253,20 @@ cdata.set('HAVE_PULSEAUDIO', pulseaudio_dep.found())
+ cdata.set('HAVE_SDL2', sdl2_dep.found())
+ cdata.set('HAVE_SNDIO', sndio_dep.found())
+ cdata.set('HAVE_SOLARIS', solaris_dep.found())
+-cdata.set('HAVE_WINMM', mm_dep.found())
++cdata.set('HAVE_WINMM', mm_dep.found() and meson.get_compiler('cpp').compute_int('!!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)', prefix: '#include <winapifamily.h>', low: 0, high: 1) != 0)
+ cdata.set(
+   'HAVE_DSOUND',
+   cpp.has_header(
+     'dsound.h',
+     dependencies: mm_dep,
+-  ),
++  ) and meson.get_compiler('cpp').compute_int('!!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)', prefix: '#include <winapifamily.h>', low: 0, high: 1) != 0,
+ )
+ cdata.set(
+   'HAVE_WASAPI',
+   cpp.has_header(
+     'wasapi.h',
+     dependencies: mm_dep,
+-  ),
++  ) and meson.get_compiler('cpp').compute_int('!!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)', prefix: '#include <winapifamily.h>', low: 0, high: 1) != 0,
+ )
+ configure_file(
+   input: 'config_backends.h.in',

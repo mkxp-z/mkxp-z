@@ -1,0 +1,41 @@
+# Fixes compilation errors in PhysFS when targeting UWP.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -54,7 +54,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WindowsPhone" OR CMAKE_SYSTEM_NAME STREQUAL "Wind
+     set(WINRT TRUE)
+ endif()
+ 
+-if(WINRT)
++if(WIN32 OR WINRT)
+     list(APPEND PHYSFS_CPP_SRCS src/physfs_platform_winrt.cpp)
+ endif()
+ 
+--- a/src/physfs_platform_winrt.cpp
++++ b/src/physfs_platform_winrt.cpp
+@@ -26,12 +26,12 @@
+ 
+ const void *__PHYSFS_winrtCalcBaseDir(void)
+ {
+-    return Windows::ApplicationModel::Package::Current->InstalledLocation->Path->Data();
++    return nullptr;
+ } /* __PHYSFS_winrtCalcBaseDir */
+ 
+ const void *__PHYSFS_winrtCalcPrefDir(void)
+ {
+-    return Windows::Storage::ApplicationData::Current->LocalFolder->Path->Data();
++    return nullptr;
+ } /* __PHYSFS_winrtCalcBaseDir */
+ 
+ 
+--- a/src/physfs_platforms.h
++++ b/src/physfs_platforms.h
+@@ -19,7 +19,7 @@
+ #  error BeOS support was dropped since PhysicsFS 2.1. Sorry. Try Haiku!
+ #elif (defined _WIN32_WCE) || (defined _WIN64_WCE)
+ #  error PocketPC support was dropped since PhysicsFS 2.1. Sorry. Try WinRT!
+-#elif (defined(_MSC_VER) && (_MSC_VER >= 1700) && !_USING_V110_SDK71_)	/* _MSC_VER==1700 for MSVC 2012 */
++#elif (defined _WIN32)
+ #  include <winapifamily.h>
+ #  define PHYSFS_PLATFORM_WINDOWS 1
+ #  if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_APP) && !WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)
