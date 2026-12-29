@@ -62,71 +62,73 @@ struct {
     {"MOUSEX2", Input::MouseX2},
 };
 
-struct get_button_arg : boost::asio::coroutine {
-    typedef decl_slots<VALUE, int32_t> slots;
+namespace {
+    struct get_button_arg : boost::asio::coroutine {
+        typedef decl_slots<VALUE, int32_t> slots;
 
-    int32_t operator()(VALUE arg) {
-        BOOST_ASIO_CORO_REENTER (this) {
-            SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cInteger());
-            if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
-                SANDBOX_AWAIT_S(1, rb_num2int, arg);
-            } else {
-                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cSymbol());
-                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0)) && rgssVer >= 3) {
-                    SANDBOX_AWAIT_S(0, rb_ll2inum, Input::None);
-                    SANDBOX_AWAIT_S(0, rb_hash_lookup2, symhash, arg, SANDBOX_SLOT(0));
-                    SANDBOX_AWAIT_S(1, rb_num2int, SANDBOX_SLOT(0));
+        int32_t operator()(VALUE arg) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cInteger());
+                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
+                    SANDBOX_AWAIT_S(1, rb_num2int, arg);
                 } else {
-                    // FIXME: RMXP allows only few more types that
-                    // don't make sense (symbols in pre 3, floats)
-                    SANDBOX_SLOT(1) = 0;
+                    SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cSymbol());
+                    if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0)) && rgssVer >= 3) {
+                        SANDBOX_AWAIT_S(0, rb_ll2inum, Input::None);
+                        SANDBOX_AWAIT_S(0, rb_hash_lookup2, symhash, arg, SANDBOX_SLOT(0));
+                        SANDBOX_AWAIT_S(1, rb_num2int, SANDBOX_SLOT(0));
+                    } else {
+                        // FIXME: RMXP allows only few more types that
+                        // don't make sense (symbols in pre 3, floats)
+                        SANDBOX_SLOT(1) = 0;
+                    }
                 }
             }
+
+            return SANDBOX_SLOT(1);
         }
+    };
 
-        return SANDBOX_SLOT(1);
-    }
-};
+    struct get_scancode_arg : boost::asio::coroutine {
+        typedef decl_slots<wasm_ptr_t, ID> slots;
 
-struct get_scancode_arg : boost::asio::coroutine {
-    typedef decl_slots<wasm_ptr_t, ID> slots;
-
-    int32_t operator()(VALUE arg) {
-        BOOST_ASIO_CORO_REENTER (this) {
-            SANDBOX_AWAIT_S(1, rb_sym2id, arg);
-            SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
-            {
-                auto it = strToScancode.find((const char *)sb()->str(SANDBOX_SLOT(0)));
-                if (it != strToScancode.end()) {
-                    return it->second;
+        int32_t operator()(VALUE arg) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                SANDBOX_AWAIT_S(1, rb_sym2id, arg);
+                SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
+                {
+                    auto it = strToScancode.find((const char *)sb()->str(SANDBOX_SLOT(0)));
+                    if (it != strToScancode.end()) {
+                        return it->second;
+                    }
                 }
+                SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL scancode.", (const char *)sb()->str(SANDBOX_SLOT(0))));
             }
-            SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL scancode.", (const char *)sb()->str(SANDBOX_SLOT(0))));
+
+            return 0;
         }
+    };
 
-        return 0;
-    }
-};
+    struct get_controller_button_arg : boost::asio::coroutine {
+        typedef decl_slots<wasm_ptr_t, ID> slots;
 
-struct get_controller_button_arg : boost::asio::coroutine {
-    typedef decl_slots<wasm_ptr_t, ID> slots;
-
-    int32_t operator()(VALUE arg) {
-        BOOST_ASIO_CORO_REENTER (this) {
-            SANDBOX_AWAIT_S(1, rb_sym2id, arg);
-            SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
-            {
-                auto it = strToGCButton.find((const char *)sb()->str(SANDBOX_SLOT(0)));
-                if (it != strToGCButton.end()) {
-                    return it->second;
+        int32_t operator()(VALUE arg) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                SANDBOX_AWAIT_S(1, rb_sym2id, arg);
+                SANDBOX_AWAIT_S(0, rb_id2name, SANDBOX_SLOT(1));
+                {
+                    auto it = strToGCButton.find((const char *)sb()->str(SANDBOX_SLOT(0)));
+                    if (it != strToGCButton.end()) {
+                        return it->second;
+                    }
                 }
+                SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL Controller button.", (const char *)sb()->str(SANDBOX_SLOT(0))));
             }
-            SANDBOX_AWAIT(exception_raise, Exception(Exception::RuntimeError, "%s is not a valid name of an SDL Controller button.", (const char *)sb()->str(SANDBOX_SLOT(0))));
-        }
 
-        return 0;
-    }
-};
+            return 0;
+        }
+    };
+}
 
 static VALUE delta(VALUE self) {
     struct coro : boost::asio::coroutine {
