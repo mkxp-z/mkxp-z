@@ -495,7 +495,10 @@ have_pipewire = false
 have_pulseaudio = false
 
 openal = dependency('openal', allow_fallback: false, required: get_option('openal_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
+using_vendored_openal = false
 if not openal.found()
+    using_vendored_openal = true
+
     fmt = dependency('fmt', allow_fallback: false, required: get_option('fmt_system').disable_auto_if(default_system_disabled).enable_auto_if(default_system_enabled))
     if not fmt.found()
         fmt_options = cmake.subproject_options()
@@ -690,6 +693,12 @@ if not openal.found()
         'sse41': sse41,
     }
     openal = subproject('openal-soft', default_options: openal_options).get_variable('openal_dep')
+    if host_system in ['windows', 'cygwin'] and meson.get_compiler('cpp').compute_int('!!WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP)', prefix: '#include <winapifamily.h>', low: 0, high: 1) != 0
+        openal = [
+            openal,
+            meson.get_compiler('c').find_library('avrt'),
+        ]
+    endif
 endif
 global_dependencies += openal
 
