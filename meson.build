@@ -967,7 +967,7 @@ if is_libretro
             libretro_name + '.nro',
             output: libretro_name + '.nro',
             command: [
-                find_program('elf2nro'),
+                meson.version().version_compare('>=1.10.0') ? find_program('elf2nro').cmd_array() : find_program('elf2nro'),
                 libretro,
                 '@OUTPUT@',
             ],
