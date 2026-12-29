@@ -245,7 +245,7 @@ jobs:
 
           if [ '${{ matrix.clang }}' = 'true' ]
           then
-            llvm_mingw_version=20260224-msvcrt-ubuntu-22.04-x86_64
+            llvm_mingw_version=20261215-msvcrt-ubuntu-22.04-x86_64
             sudo apt install -y curl tar xz-utils
             curl --retry 5 -Lo llvm-mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/$(echo $llvm_mingw_version | cut -f 1 -d -)/llvm-mingw-$llvm_mingw_version.tar.xz
             tar -xJf llvm-mingw.tar.xz
