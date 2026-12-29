@@ -151,7 +151,6 @@ else ifeq ($(platform),orbis)
     MKXPZ_CC = ['/usr/local/orbisdev/bin/clang', '-isystem/usr/local/orbisdev/usr/include']
     MKXPZ_CXX = ['/usr/local/orbisdev/bin/clang++', '-isystem/usr/local/orbisdev/usr/include/c++/v1', '-isystem/usr/local/orbisdev/usr/include']
     MKXPZ_AR = /usr/local/orbisdev/bin/orbis-ar
-    MKXPZ_LDFLAGS = -r
     # LTO isn't supported by this toolchain
     MKXPZ_LTO = false
 else ifeq ($(platform),libnx)
@@ -337,9 +336,6 @@ endif
 	echo "[cmake]" >> $(MKXPZ_CROSS_FILE)
 ifneq ($(MKXPZ_ARCH_CMAKE),)
 	echo "CMAKE_SYSTEM_PROCESSOR = '$(MKXPZ_ARCH_CMAKE)'" >> $(MKXPZ_CROSS_FILE)
-endif
-ifneq ($(MKXPZ_LDFLAGS),)
-	echo "CMAKE_EXE_LINKER_FLAGS_INIT = '$(MKXPZ_LDFLAGS)'" >> $(MKXPZ_CROSS_FILE)
 endif
 
 clean:

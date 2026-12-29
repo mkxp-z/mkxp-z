@@ -593,7 +593,7 @@ mkxp_polyfill = declare_dependency(compile_args: mkxp_polyfill_includes)
 meson.override_dependency('mkxp-polyfill', mkxp_polyfill, static: true)
 global_dependencies += mkxp_polyfill
 
-common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std, 'extra_base_cflags': extra_base_cflags, 'extra_base_cppflags': extra_base_cppflags, 'wasi_target': get_option('wasi_target')})
+common = subproject('common', default_options: {'c_std': c_std, 'cpp_std': cpp_std, 'extra_base_cflags': extra_base_cflags, 'extra_base_cppflags': extra_base_cppflags, 'extra_c_linker_flags': link_test_args, 'wasi_target': get_option('wasi_target')})
 cmake = import('cmake')
 python = common.get_variable('python')
 embedtool = common.get_variable('embedtool')

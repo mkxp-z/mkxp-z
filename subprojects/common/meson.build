@@ -77,6 +77,7 @@ base_cppflags += cpp_std
 c_linker_flags = meson.get_compiler('c').first_supported_link_argument(
     '-fuse-ld=' + meson.get_compiler('c').get_linker_id().split('.')[-1],
 )
+c_linker_flags += get_option('extra_c_linker_flags')
 base_ldflags += c_linker_flags
 
 c_linker_is_gnu = meson.get_compiler('c').get_linker_id() in [

@@ -1,4 +1,5 @@
 option('extra_base_cflags', type: 'array')
 option('extra_base_cppflags', type: 'array')
+option('extra_c_linker_flags', type: 'array')
 
 option('wasi_target', type: 'string')
