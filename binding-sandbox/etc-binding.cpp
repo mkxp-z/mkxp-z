@@ -128,6 +128,8 @@ struct color_binding_init : boost::asio::coroutine {
                         if (!SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
                             return SANDBOX_FALSE;
                         }
+                    } else {
+                        SANDBOX_AWAIT(check_type, other, color_class);
                     }
                     return SANDBOX_BOOL_TO_VALUE(*get_private_data<Color>(self) == *get_private_data<Color>(other));
                 }
@@ -263,6 +265,8 @@ struct tone_binding_init : boost::asio::coroutine {
                         if (!SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
                             return SANDBOX_FALSE;
                         }
+                    } else {
+                        SANDBOX_AWAIT(check_type, other, tone_class);
                     }
                     return SANDBOX_BOOL_TO_VALUE(*get_private_data<Tone>(self) == *get_private_data<Tone>(other));
                 }
@@ -395,6 +399,8 @@ struct rect_binding_init : boost::asio::coroutine {
                         if (!SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
                             return SANDBOX_FALSE;
                         }
+                    } else {
+                        SANDBOX_AWAIT(check_type, other, rect_class);
                     }
                     return SANDBOX_BOOL_TO_VALUE(*get_private_data<Rect>(self) == *get_private_data<Rect>(other));
                 }
