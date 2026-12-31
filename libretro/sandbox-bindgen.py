@@ -278,10 +278,10 @@ prelude = textwrap.dedent(f'''\
     bindings::bindings(std::shared_ptr<struct w2c_{module_name}> m) : binding_base(m) {{}}
 
     template <typename T> using _sbindgen_indirect_function_table_declaration = decltype(std::declval<T>().w2c_0x5F_indirect_function_table);
-    template <typename T> typename std::enable_if<boost::is_detected<_sbindgen_indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type _sbindgen_get_funcref_table(T &instance) {{
+    template <typename T> static typename std::enable_if<boost::is_detected<_sbindgen_indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type _sbindgen_get_funcref_table(T &instance) {{
         return &instance.w2c_0x5F_indirect_function_table;
     }}
-    template <typename T> typename std::enable_if<!boost::is_detected<_sbindgen_indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type _sbindgen_get_funcref_table(T &instance) {{
+    template <typename T> static typename std::enable_if<!boost::is_detected<_sbindgen_indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type _sbindgen_get_funcref_table(T &instance) {{
         return &instance.w2c_T0;
     }}
 
