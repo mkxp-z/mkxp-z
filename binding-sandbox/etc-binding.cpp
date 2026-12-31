@@ -391,7 +391,7 @@ struct rect_binding_init : boost::asio::coroutine {
             VALUE operator()(VALUE self, VALUE other) {
                 BOOST_ASIO_CORO_REENTER (this) {
                     if (rgssVer >= 3) {
-                        SANDBOX_AWAIT_S(0, rb_typeddata_is_kind_of, other, tone_type);
+                        SANDBOX_AWAIT_S(0, rb_typeddata_is_kind_of, other, rect_type);
                         if (!SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
                             return SANDBOX_FALSE;
                         }
