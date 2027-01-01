@@ -615,11 +615,12 @@ with open(input_path) as file:
         for i, arg in enumerate(args):
             if arg == '...' or i in transformed_buffer_args or i in transformed_function_pointer_args:
                 coroutine_inner_args.append(f'_SBINDGEN_SLOT({slot_index})')
-                slot_index += 1
+                slot_index += 2 if arg == '...' else 1
             elif arg == 'const rb_data_type_t *':
                 coroutine_inner_args.append(f'a{i}.get()')
             else:
                 coroutine_inner_args.append(f'a{i}')
+        assert slot_index == num_slots
         coroutine_inner = textwrap.dedent(f'''\
             {'' if ret_handler['primitive'] == 'void' else 'r = '}w2c_{module_name}_{func_name}({join_args(coroutine_inner_args)});
             if (w2c_{module_name}_asyncify_get_state(&bind.instance()) != 1) break;
