@@ -540,8 +540,8 @@ with open(input_path) as file:
                         _SBINDGEN_SLOT({num_slots}) = sp;
                         w2c_{module_name}_rb_wasm_set_stack_pointer(&bind.instance(), sp);
                         std::va_list a;
-                        va_start(a, a{str(len(args) - 2)});
-                        for (long i = 0; i < a{str(len(args) - 2)}; ++i) {{
+                        va_start(a, a{len(args) - 2});
+                        for (long i = 0; i < a{len(args) - 2}; ++i) {{
                             bind.ref<VALUE>(sp, i) = va_arg(a, VALUE);
                         }}
                         va_end(a);
@@ -553,7 +553,7 @@ with open(input_path) as file:
                 coroutine_initializer += textwrap.dedent(f'''\
                     {{
                         std::va_list a, b;
-                        va_start(a, a{str(len(args) - 2)});
+                        va_start(a, a{len(args) - 2});
                         va_copy(b, a);
                         wasm_size_t n = 0;
                         do ++n; while (va_arg(b, VALUE));
