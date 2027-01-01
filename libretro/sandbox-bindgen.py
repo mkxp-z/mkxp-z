@@ -323,7 +323,7 @@ postscript = textwrap.dedent(f'''\
         }});
 
         ref<wasm_ptr_t>(buf, 3) = dsize == nullptr ? 0 : wasm_rt_push_funcref(_sbindgen_get_funcref_table(instance()), wasm_rt_funcref_t {{
-            wasm2c_{module_name}_get_func_type(1, 0, {func_type_table['ptr']}, {func_type_table['size']}),
+            wasm2c_{module_name}_get_func_type(1, 1, {func_type_table['ptr']}, {func_type_table['size']}),
             reinterpret_cast<wasm_rt_function_ptr_t>(_sbindgen_call_{call_type_hash(['size', ['value']])}),
             {{nullptr}},
             reinterpret_cast<void *>(dsize),
