@@ -20,6 +20,8 @@
 */
 
 #include <string>
+#include <type_traits>
+#include <boost/type_traits/is_detected.hpp>
 #include <wasm-rt.h>
 #include "wasi.h"
 #include <mkxp-sandbox.h>
@@ -145,4 +147,16 @@ struct sandbox_str_guard sandbox::getcwd() {
     } else {
         return "/Game";
     }
+}
+
+template <typename T> using indirect_function_table_declaration = decltype(std::declval<T>().w2c_0x5F_indirect_function_table);
+template <typename T> static typename std::enable_if<boost::is_detected<indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type get_funcref_table(T &instance) noexcept {
+    return &instance.w2c_0x5F_indirect_function_table;
+}
+template <typename T> static typename std::enable_if<!boost::is_detected<indirect_function_table_declaration, T>::value, wasm_rt_funcref_table_t *>::type get_funcref_table(T &instance) noexcept {
+    return &instance.w2c_T0;
+}
+
+void sandbox::lock_funcref_table() noexcept {
+    wasm_rt_lock_funcref_table(get_funcref_table(*sandbox_instance));
 }

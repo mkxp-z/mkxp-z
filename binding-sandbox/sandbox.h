@@ -120,6 +120,8 @@ namespace mkxp_sandbox {
                 assert(sandbox_yield_state == 1);
             }
         }
+
+        void lock_funcref_table() noexcept;
     };
 
     inline struct sandbox &sb() noexcept {

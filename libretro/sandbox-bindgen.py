@@ -203,17 +203,18 @@ def call_type_hash(call_type: [str, list[str]]) -> str:
 def join_args(args: typing.Iterable[str]) -> str:
     return ', '.join(args)
 
-def push_funcref(call_type: [str, list[str]]) -> str:
+def push_funcref(call_type: [str, list[str]], function_pointer: str, slot_index: int | None = None) -> str:
     get_func_type_args = [str(len(call_type[1])), '0' if call_type[0] == 'void' else '1']
     get_func_type_args += [func_type_table[arg] for arg in call_type[1]]
     if call_type[0] != 'void':
         get_func_type_args += [func_type_table[call_type[0]]]
+    slot = f'_SBINDGEN_SLOT({slot_index}) = ' if slot_index is not None else ''
     return textwrap.dedent(f'''\
-        _SBINDGEN_SLOT({num_slots}) = wasm_rt_push_funcref(_sbindgen_get_funcref_table(bind.instance()), wasm_rt_funcref_t {{
+        {slot}wasm_rt_push_funcref(_sbindgen_get_funcref_table(bind.instance()), wasm_rt_funcref_t {{
             wasm2c_{module_name}_get_func_type({join_args(get_func_type_args)}),
             reinterpret_cast<wasm_rt_function_ptr_t>(_sbindgen_call_{call_type_hash(call_type)}),
             {{nullptr}},
-            reinterpret_cast<void *>(a{i}),
+            reinterpret_cast<void *>({function_pointer}),
         }});
     ''')
 
@@ -496,14 +497,14 @@ with open(input_path) as file:
                 if is_anyargs:
                     coroutine_initializer += f'switch (a{len(args) - 1}) {{\n'
                     coroutine_initializer += f'    case -1:\n'
-                    coroutine_initializer += textwrap.indent(push_funcref(['value', ['s32', 'ptr', 'value']]), ' ' * 8)
+                    coroutine_initializer += textwrap.indent(push_funcref(['value', ['s32', 'ptr', 'value']], f'a{i}', num_slots), ' ' * 8)
                     coroutine_initializer += f'        break;\n'
                     coroutine_initializer += f'    case -2:\n'
-                    coroutine_initializer += textwrap.indent(push_funcref(['value', ['value', 'value']]), ' ' * 8)
+                    coroutine_initializer += textwrap.indent(push_funcref(['value', ['value', 'value']], f'a{i}', num_slots), ' ' * 8)
                     coroutine_initializer += f'        break;\n'
                     for j in range(16):
                         coroutine_initializer += f'    case {j}:\n'
-                        coroutine_initializer += textwrap.indent(push_funcref(['value', ['value'] * (j + 1)]), ' ' * 8)
+                        coroutine_initializer += textwrap.indent(push_funcref(['value', ['value'] * (j + 1)], f'a{i}', num_slots), ' ' * 8)
                         coroutine_initializer += f'        break;\n'
                     coroutine_initializer += textwrap.dedent(f'''\
                             default:
@@ -511,7 +512,7 @@ with open(input_path) as file:
                         }}
                     ''')
                 else:
-                    coroutine_initializer += push_funcref(handler['func_ptr_call_type'])
+                    coroutine_initializer += push_funcref(handler['func_ptr_call_type'], f'a{i}', num_slots)
                 coroutine_initializer += '\n'
                 transformed_function_pointer_args.add(i)
                 num_slots += 1
@@ -622,7 +623,25 @@ with open(input_path) as file:
             BOOST_ASIO_CORO_YIELD;
         ''')
 
+        register_function_pointer_declaration_args = ['struct binding_base &']
+        register_function_pointer_definition_args = ['struct binding_base &bind']
+        register_function_pointer_definition = ''
+        for i, arg in enumerate(args):
+            if i not in transformed_function_pointer_args:
+                continue
+            call_type = get_arg_handler(arg).get('func_ptr_call_type')
+            if call_type is None:
+                continue
+            call_return_type = var_type_table[call_type[0]]
+            call_arg_types = [var_type_table[arg_type] for arg_type in call_type[1]]
+            register_function_pointer_declaration_args.append(f'{call_return_type} (*)({join_args(call_arg_types)})')
+            register_function_pointer_definition_args.append(f'{call_return_type} (*a{i})({join_args(call_arg_types)})')
+            register_function_pointer_definition += push_funcref(call_type, f'a{i}')
+
         coroutine_definition = f'{func_name}::{func_name}(struct binding_base &b) : bind(b) {{}}\n'
+        coroutine_definition += f'void {func_name}::register_function_pointer({join_args(register_function_pointer_definition_args)}) {{\n'
+        coroutine_definition += textwrap.indent(register_function_pointer_definition, ' ' * 4)
+        coroutine_definition += f'}}\n'
         coroutine_definition += f'{coroutine_ret} {func_name}::operator()({join_args(coroutine_args)}) {{\n'
         if ret_handler['primitive'] != 'void':
             coroutine_definition += f'    {coroutine_ret} r = 0;\n'
@@ -651,8 +670,9 @@ with open(input_path) as file:
         coroutine_declaration = textwrap.dedent(f'''\
             struct {func_name} : boost::asio::coroutine {{
                 typedef decl_slots<{join_args(['wasm_ptr_t'] * num_slots)}> slots;
-                {coroutine_ret} operator()({join_args(declaration_args)});
+                static void register_function_pointer({join_args(register_function_pointer_declaration_args)});
                 {func_name}(struct binding_base &b);
+                {coroutine_ret} operator()({join_args(declaration_args)});
                 void end() noexcept;
                 private:
                 struct binding_base &bind;

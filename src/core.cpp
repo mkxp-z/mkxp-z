@@ -418,6 +418,7 @@ struct main : boost::asio::coroutine {
         struct coro : boost::asio::coroutine {
             VALUE operator()() {
                 BOOST_ASIO_CORO_REENTER (this) {
+                    sb().lock_funcref_table(); // Ensure the funcref table doesn't change after the sandbox is initialized so that save states will work properly
                     SANDBOX_AWAIT(sandbox_run_rmxp_scripts);
                 }
 

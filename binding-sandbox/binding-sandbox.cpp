@@ -161,29 +161,29 @@ static VALUE save_data(VALUE self, VALUE obj, VALUE filename) {
     return sb()->bind<struct coro>()()(self, obj, filename);
 }
 
+static VALUE rgss_main_func(VALUE block) {
+    struct coro : boost::asio::coroutine {
+        typedef decl_slots<ID> slots;
+
+        VALUE operator()(VALUE block) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                SANDBOX_AWAIT_S(0, rb_intern, "call");
+                SANDBOX_AWAIT(rb_funcall, block, SANDBOX_SLOT(0), 0);
+            }
+
+            return SANDBOX_UNDEF;
+        }
+    };
+
+    return sb()->bind<struct coro>()()(block);
+}
+
+static VALUE rgss_main_rescue(VALUE arg, VALUE exception) {
+    return exception;
+}
+
 static VALUE rgss_main(VALUE self) {
     struct coro : boost::asio::coroutine {
-        static VALUE func(VALUE block) {
-            struct coro : boost::asio::coroutine {
-                typedef decl_slots<ID> slots;
-
-                VALUE operator()(VALUE block) {
-                    BOOST_ASIO_CORO_REENTER (this) {
-                        SANDBOX_AWAIT_S(0, rb_intern, "call");
-                        SANDBOX_AWAIT(rb_funcall, block, SANDBOX_SLOT(0), 0);
-                    }
-
-                    return SANDBOX_UNDEF;
-                }
-            };
-
-            return sb()->bind<struct coro>()()(block);
-        }
-
-        static VALUE rescue(VALUE arg, VALUE exception) {
-            return exception;
-        }
-
         typedef decl_slots<VALUE, VALUE> slots;
 
         VALUE operator()(VALUE self) {
@@ -198,7 +198,7 @@ static VALUE rgss_main(VALUE self) {
 
                 while (true) {
                     SANDBOX_AWAIT_S(0, rb_block_proc);
-                    SANDBOX_AWAIT_S(0, rb_rescue2, func, SANDBOX_SLOT(0), rescue, SANDBOX_NIL, reset_class, 0);
+                    SANDBOX_AWAIT_S(0, rb_rescue2, rgss_main_func, SANDBOX_SLOT(0), rgss_main_rescue, SANDBOX_NIL, reset_class, 0);
 
                     // Stop unless a reset was requested
                     if (SANDBOX_SLOT(0) == SANDBOX_UNDEF) {
@@ -746,6 +746,7 @@ void sandbox_binding_init::operator()() {
                 SANDBOX_AWAIT_S(0, rb_singleton_class, marshal_module);
                 SANDBOX_AWAIT(rb_define_alias, SANDBOX_SLOT(0), "_mkxp_load_alias", "load");
                 SANDBOX_AWAIT(rb_define_module_function, marshal_module, "load", (VALUE (*)(ANYARGS))marshal_load, -1);
+                rb_proc_new::register_function_pointer(*sb(), string_force_utf8);
             }
         }
     };
@@ -874,6 +875,11 @@ void sandbox_binding_init::operator()() {
         SANDBOX_AWAIT_S(0, rb_const_defined, sb()->rb_mKernel(), SANDBOX_SLOT(1));
         if (!SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
             SANDBOX_AWAIT(rb_require, "zlib");
+        }
+
+        rb_rescue2::register_function_pointer(*sb(), eval_script_func, eval_script_rescue);
+        if (rgssVer >= 3) {
+            rb_rescue2::register_function_pointer(*sb(), rgss_main_func, rgss_main_rescue);
         }
     }
 }
