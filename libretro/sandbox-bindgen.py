@@ -541,7 +541,7 @@ with open(input_path) as file:
                         w2c_{module_name}_rb_wasm_set_stack_pointer(&bind.instance(), sp);
                         std::va_list a;
                         va_start(a, a{len(args) - 2});
-                        for (long i = 0; i < a{len(args) - 2}; ++i) {{
+                        for (wasm_ssize_t i = 0; i < a{len(args) - 2}; ++i) {{
                             bind.ref<VALUE>(sp, i) = va_arg(a, VALUE);
                         }}
                         va_end(a);
