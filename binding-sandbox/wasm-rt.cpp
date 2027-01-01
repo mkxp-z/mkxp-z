@@ -21,7 +21,10 @@
 
 #include <cassert>
 #include <cstdlib>
+#include <cstring>
+#include <unordered_map>
 #include <vector>
+#include <boost/container_hash/hash.hpp>
 #include "core.h"
 #include "forced-assert.h"
 #include "wasm-rt.h"
@@ -180,21 +183,65 @@ extern "C" void wasm_rt_free_memory(wasm_rt_memory_t *memory) {
     std::free(memory->private_data);
 }
 
+namespace {
+    // Using this wrapper class instead of just defining `operator==()` and `hash_value()` directly with `wasm_rt_funcref_t` arguments
+    // allows us to avoid violating the C++ One Definition Rule if there happens to be another source file somewhere,
+    // either in our codebase or in a library, that also defines those functions with `wasm_rt_funcref_t` arguments.
+    struct funcref_hash_wrapper_t {
+        wasm_rt_funcref_t inner;
+
+        funcref_hash_wrapper_t(const wasm_rt_funcref_t &inner) noexcept : inner(inner) {
+        }
+    };
+
+    static bool operator==(const funcref_hash_wrapper_t &_a, const funcref_hash_wrapper_t &_b) {
+        const wasm_rt_funcref_t &a = _a.inner;
+        const wasm_rt_funcref_t &b = _b.inner;
+        return std::memcmp(a.func_type, b.func_type, 32) == 0
+            && a.func == b.func
+            && a.func_tailcallee.fn == b.func_tailcallee.fn
+            && a.module_instance == b.module_instance;
+    }
+
+    static size_t hash_value(const funcref_hash_wrapper_t &funcref) {
+        const wasm_rt_funcref_t &inner = funcref.inner;
+        size_t seed = boost::hash_range(inner.func_type, inner.func_type + 32);
+        boost::hash_combine(seed, inner.func);
+        boost::hash_combine(seed, inner.func_tailcallee.fn);
+        boost::hash_combine(seed, inner.module_instance);
+        return seed;
+    }
+
+    struct funcref_table_private_t {
+        std::vector<wasm_rt_funcref_t> table;
+        std::unordered_map<funcref_hash_wrapper_t, uint32_t, boost::hash<funcref_hash_wrapper_t>> cache;
+    };
+}
+
 extern "C" void wasm_rt_allocate_funcref_table(wasm_rt_funcref_table_t *table, uint32_t elements, uint32_t max_elements) {
-    table->private_data = new std::vector<wasm_rt_funcref_t>(elements);
-    table->data = ((std::vector<wasm_rt_funcref_t> *)table->private_data)->data();
+    table->private_data = new funcref_table_private_t {
+        std::vector<wasm_rt_funcref_t>(elements),
+    };
+    table->data = ((funcref_table_private_t *)table->private_data)->table.data();
     table->size = elements;
 }
 
 extern "C" void wasm_rt_free_funcref_table(wasm_rt_funcref_table_t *table) {
-    delete (std::vector<wasm_rt_funcref_t> *)table->private_data;
+    delete (funcref_table_private_t *)table->private_data;
 }
 
 extern "C" uint32_t wasm_rt_push_funcref(wasm_rt_funcref_table_t *table, wasm_rt_funcref_t funcref) {
-    if (table->size == (uint32_t)-1) {
-        MKXPZ_THROW(std::bad_alloc());
+    funcref_table_private_t &p = *(funcref_table_private_t *)table->private_data;
+    auto result = p.cache.emplace(funcref, table->size);
+    if (!result.second) { // funcref already in cache
+        return result.first->second;
+    } else { // funcref not in cache
+        if (table->size == (uint32_t)-1) {
+            p.cache.erase(funcref);
+            MKXPZ_THROW(std::bad_alloc());
+        }
+        p.table.push_back(funcref);
+        table->data = p.table.data();
+        return table->size++;
     }
-    ((std::vector<wasm_rt_funcref_t> *)table->private_data)->push_back(funcref);
-    table->data = ((std::vector<wasm_rt_funcref_t> *)table->private_data)->data();
-    return table->size++;
 }
