@@ -86,7 +86,7 @@ VALUE eval_script::operator()(VALUE string, VALUE filename) {
     return SANDBOX_SLOT(0);
 }
 
-namespace mkxp_sandbox {
+namespace {
     struct run_custom_script : boost::asio::coroutine {
         typedef decl_slots<VALUE, VALUE, ID> slots;
 
