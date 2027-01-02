@@ -144,6 +144,10 @@ TEXFBO TexPool::request(int width, int height)
 
 void TexPool::release(TEXFBO &obj)
 {
+	/* The high-res counterpart is owned by the Bitmap that is letting go of
+	 * this texture, so the pointer must not survive into the next request */
+	obj.selfHires = nullptr;
+
 	if (obj.tex == TEX::ID(0) || obj.fbo == FBO::ID(0))
 	{
 		TEXFBO::fini(obj);
