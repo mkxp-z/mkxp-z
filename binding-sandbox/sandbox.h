@@ -121,7 +121,7 @@ namespace mkxp_sandbox {
             }
         }
 
-        void lock_funcref_table() noexcept;
+        void freeze_funcref_table() noexcept;
     };
 
     inline struct sandbox &sb() noexcept {

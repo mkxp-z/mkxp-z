@@ -157,6 +157,6 @@ template <typename T> static typename std::enable_if<!boost::is_detected<indirec
     return &instance.w2c_T0;
 }
 
-void sandbox::lock_funcref_table() noexcept {
-    wasm_rt_lock_funcref_table(get_funcref_table(*sandbox_instance));
+void sandbox::freeze_funcref_table() noexcept {
+    wasm_rt_freeze_funcref_table(get_funcref_table(*sandbox_instance));
 }

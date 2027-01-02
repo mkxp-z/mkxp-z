@@ -154,8 +154,8 @@ void wasm_rt_free_funcref_table(wasm_rt_funcref_table_t *table);
 #define wasm_rt_push_funcref mkxp_wasm_rt_push_funcref
 uint32_t wasm_rt_push_funcref(wasm_rt_funcref_table_t *table, wasm_rt_funcref_t funcref);
 
-#define wasm_rt_lock_funcref_table mkxp_wasm_rt_lock_funcref_table
-void wasm_rt_lock_funcref_table(wasm_rt_funcref_table_t *table);
+#define wasm_rt_freeze_funcref_table mkxp_wasm_rt_freeze_funcref_table
+void wasm_rt_freeze_funcref_table(wasm_rt_funcref_table_t *table);
 
 #ifdef __cplusplus
 }

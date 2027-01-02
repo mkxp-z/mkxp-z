@@ -213,7 +213,7 @@ namespace {
     }
 
     struct funcref_table_private_t {
-        bool is_locked;
+        bool is_frozen;
         std::vector<wasm_rt_funcref_t> table;
         std::unordered_map<funcref_hash_wrapper_t, uint32_t, boost::hash<funcref_hash_wrapper_t>> cache;
     };
@@ -238,7 +238,7 @@ extern "C" uint32_t wasm_rt_push_funcref(wasm_rt_funcref_table_t *table, wasm_rt
     if (!result.second) { // funcref already in cache
         return result.first->second;
     } else { // funcref not in cache
-        MKXPZ_FORCED_ASSERT_WITH_MESSAGE(!p.is_locked, "Cannot register a new function pointer after the sandbox initialization is complete; please use `register_function_pointer()` to register this function pointer during the sandbox initialization");
+        MKXPZ_FORCED_ASSERT_WITH_MESSAGE(!p.is_frozen, "Cannot register a new function pointer after the sandbox initialization is complete; please use `register_function_pointer()` to register this function pointer during the sandbox initialization");
         if (table->size == (uint32_t)-1) {
             p.cache.erase(funcref);
             MKXPZ_THROW(std::bad_alloc());
@@ -249,7 +249,7 @@ extern "C" uint32_t wasm_rt_push_funcref(wasm_rt_funcref_table_t *table, wasm_rt
     }
 }
 
-extern "C" void wasm_rt_lock_funcref_table(wasm_rt_funcref_table_t *table) {
+extern "C" void wasm_rt_freeze_funcref_table(wasm_rt_funcref_table_t *table) {
     funcref_table_private_t &p = *(funcref_table_private_t *)table->private_data;
-    p.is_locked = true;
+    p.is_frozen = true;
 }
