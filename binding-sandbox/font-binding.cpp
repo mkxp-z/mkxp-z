@@ -31,34 +31,36 @@ static struct bindings::rb_data_type font_type;
 
 SANDBOX_DEF_ALLOC(font_type);
 
-struct collect_strings : boost::asio::coroutine {
-    typedef decl_slots<wasm_ptr_t, wasm_size_t, wasm_size_t, VALUE, VALUE> slots;
+namespace {
+    struct collect_strings : boost::asio::coroutine {
+        typedef decl_slots<wasm_ptr_t, wasm_size_t, wasm_size_t, VALUE, VALUE> slots;
 
-    void operator()(VALUE obj) {
-        BOOST_ASIO_CORO_REENTER (this) {
-            sb().font_names_buffer.clear();
-            SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, obj, sb()->rb_cString());
-            if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(3))) {
-                SANDBOX_AWAIT_S(0, rb_string_value_cstr, &obj);
-                sb().font_names_buffer.push_back((const char *)sb()->str(SANDBOX_SLOT(0)));
-            } else {
-                SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, obj, sb()->rb_cArray());
+        void operator()(VALUE obj) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                sb().font_names_buffer.clear();
+                SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, obj, sb()->rb_cString());
                 if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(3))) {
-                    SANDBOX_AWAIT_S(2, get_length, obj);
-                    for (SANDBOX_SLOT(1) = 0; SANDBOX_SLOT(1) < SANDBOX_SLOT(2); ++SANDBOX_SLOT(1)) {
-                        SANDBOX_AWAIT_S(4, rb_ary_entry, obj, SANDBOX_SLOT(1));
-                        /* Non-string objects are tolerated (ignored) */
-                        SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, SANDBOX_SLOT(4), sb()->rb_cString());
-                        if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(3))) {
-                            SANDBOX_AWAIT_S(0, rb_string_value_cstr, &SANDBOX_SLOT(4));
-                            sb().font_names_buffer.push_back((const char *)sb()->str(SANDBOX_SLOT(0)));
+                    SANDBOX_AWAIT_S(0, rb_string_value_cstr, &obj);
+                    sb().font_names_buffer.push_back((const char *)sb()->str(SANDBOX_SLOT(0)));
+                } else {
+                    SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, obj, sb()->rb_cArray());
+                    if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(3))) {
+                        SANDBOX_AWAIT_S(2, get_length, obj);
+                        for (SANDBOX_SLOT(1) = 0; SANDBOX_SLOT(1) < SANDBOX_SLOT(2); ++SANDBOX_SLOT(1)) {
+                            SANDBOX_AWAIT_S(4, rb_ary_entry, obj, SANDBOX_SLOT(1));
+                            /* Non-string objects are tolerated (ignored) */
+                            SANDBOX_AWAIT_S(3, rb_obj_is_kind_of, SANDBOX_SLOT(4), sb()->rb_cString());
+                            if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(3))) {
+                                SANDBOX_AWAIT_S(0, rb_string_value_cstr, &SANDBOX_SLOT(4));
+                                sb().font_names_buffer.push_back((const char *)sb()->str(SANDBOX_SLOT(0)));
+                            }
                         }
                     }
                 }
             }
         }
-    }
-};
+    };
+}
 
 static VALUE initialize(int32_t argc, wasm_ptr_t argv, VALUE self) {
     struct coro : boost::asio::coroutine {

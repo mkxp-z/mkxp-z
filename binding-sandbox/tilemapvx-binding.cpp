@@ -33,65 +33,67 @@ VALUE mkxp_sandbox::bitmap_array_class;
 static struct bindings::rb_data_type tilemapvx_type;
 static struct bindings::rb_data_type bitmap_array_type;
 
-struct bitmap_array_binding_init : boost::asio::coroutine {
-    SANDBOX_DEF_ALLOC(bitmap_array_type);
+namespace {
+    struct bitmap_array_binding_init : boost::asio::coroutine {
+        SANDBOX_DEF_ALLOC(bitmap_array_type);
 
-    static VALUE get(VALUE self, VALUE i) {
-        struct coro : boost::asio::coroutine {
-            typedef decl_slots<wasm_size_t, VALUE, VALUE> slots;
+        static VALUE get(VALUE self, VALUE i) {
+            struct coro : boost::asio::coroutine {
+                typedef decl_slots<wasm_size_t, VALUE, VALUE> slots;
 
-            VALUE operator()(VALUE self, VALUE i) {
-                BOOST_ASIO_CORO_REENTER (this) {
-                    SANDBOX_AWAIT_S(1, rb_iv_get, self, "array");
-                    SANDBOX_AWAIT_S(0, rb_num2ulong, i);
-                    SANDBOX_AWAIT_S(2, rb_ary_entry, SANDBOX_SLOT(1), SANDBOX_SLOT(0));
+                VALUE operator()(VALUE self, VALUE i) {
+                    BOOST_ASIO_CORO_REENTER (this) {
+                        SANDBOX_AWAIT_S(1, rb_iv_get, self, "array");
+                        SANDBOX_AWAIT_S(0, rb_num2ulong, i);
+                        SANDBOX_AWAIT_S(2, rb_ary_entry, SANDBOX_SLOT(1), SANDBOX_SLOT(0));
+                    }
+
+                    return SANDBOX_SLOT(2);
                 }
+            };
 
-                return SANDBOX_SLOT(2);
-            }
-        };
-
-        return sb()->bind<struct coro>()()(self, i);
-    }
-
-    static VALUE set(VALUE self, VALUE i, VALUE obj) {
-        struct coro : boost::asio::coroutine {
-            typedef decl_slots<wasm_size_t, VALUE> slots;
-
-            VALUE operator()(VALUE self, VALUE i, VALUE obj) {
-                BOOST_ASIO_CORO_REENTER (this) {
-                    GFX_LOCK;
-
-                    SANDBOX_AWAIT_S(0, rb_num2ulong, i);
-
-                    SANDBOX_AWAIT(check_type, obj, bitmap_class);
-                    get_private_data<TilemapVX::BitmapArray>(self)->set(SANDBOX_SLOT(0), get_private_data<Bitmap>(obj));
-                    SANDBOX_AWAIT_S(1, rb_iv_get, self, "array");
-                    SANDBOX_AWAIT(rb_ary_store, SANDBOX_SLOT(1), SANDBOX_SLOT(0), obj);
-                }
-
-                return self;
-            }
-
-            void end() noexcept {
-                GFX_UNLOCK;
-            }
-        };
-
-        return sb()->bind<struct coro>()()(self, i, obj);
-    }
-
-    void operator()() {
-        BOOST_ASIO_CORO_REENTER (this) {
-            bitmap_array_type = sb()->rb_data_type("BitmapArray", nullptr, dfree, nullptr, nullptr, 0, 0, 0);
-            SANDBOX_AWAIT_R(bitmap_array_class, rb_define_class, "BitmapArray", sb()->rb_cObject());
-            SANDBOX_AWAIT(rb_define_alloc_func, bitmap_array_class, alloc);
-
-            SANDBOX_AWAIT(rb_define_method, bitmap_array_class, "[]", (VALUE (*)(ANYARGS))get, 1);
-            SANDBOX_AWAIT(rb_define_method, bitmap_array_class, "[]=", (VALUE (*)(ANYARGS))set, 2);
+            return sb()->bind<struct coro>()()(self, i);
         }
-    }
-};
+
+        static VALUE set(VALUE self, VALUE i, VALUE obj) {
+            struct coro : boost::asio::coroutine {
+                typedef decl_slots<wasm_size_t, VALUE> slots;
+
+                VALUE operator()(VALUE self, VALUE i, VALUE obj) {
+                    BOOST_ASIO_CORO_REENTER (this) {
+                        GFX_LOCK;
+
+                        SANDBOX_AWAIT_S(0, rb_num2ulong, i);
+
+                        SANDBOX_AWAIT(check_type, obj, bitmap_class);
+                        get_private_data<TilemapVX::BitmapArray>(self)->set(SANDBOX_SLOT(0), get_private_data<Bitmap>(obj));
+                        SANDBOX_AWAIT_S(1, rb_iv_get, self, "array");
+                        SANDBOX_AWAIT(rb_ary_store, SANDBOX_SLOT(1), SANDBOX_SLOT(0), obj);
+                    }
+
+                    return self;
+                }
+
+                void end() noexcept {
+                    GFX_UNLOCK;
+                }
+            };
+
+            return sb()->bind<struct coro>()()(self, i, obj);
+        }
+
+        void operator()() {
+            BOOST_ASIO_CORO_REENTER (this) {
+                bitmap_array_type = sb()->rb_data_type("BitmapArray", nullptr, dfree, nullptr, nullptr, 0, 0, 0);
+                SANDBOX_AWAIT_R(bitmap_array_class, rb_define_class, "BitmapArray", sb()->rb_cObject());
+                SANDBOX_AWAIT(rb_define_alloc_func, bitmap_array_class, alloc);
+
+                SANDBOX_AWAIT(rb_define_method, bitmap_array_class, "[]", (VALUE (*)(ANYARGS))get, 1);
+                SANDBOX_AWAIT(rb_define_method, bitmap_array_class, "[]=", (VALUE (*)(ANYARGS))set, 2);
+            }
+        }
+    };
+}
 
 SANDBOX_DEF_ALLOC(tilemapvx_type);
 

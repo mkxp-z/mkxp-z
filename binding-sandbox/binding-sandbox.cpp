@@ -102,20 +102,20 @@ namespace {
             return SANDBOX_SLOT(0);
         }
     };
-}
 
-struct marshal_load : boost::asio::coroutine {
-    typedef decl_slots<VALUE, ID> slots;
+    struct marshal_load : boost::asio::coroutine {
+        typedef decl_slots<VALUE, ID> slots;
 
-    VALUE operator()(VALUE obj) {
-        BOOST_ASIO_CORO_REENTER (this) {
-            SANDBOX_AWAIT_S(1, rb_intern, "load");
-            SANDBOX_AWAIT_S(0, rb_funcall, marshal_module, SANDBOX_SLOT(1), 1, obj);
+        VALUE operator()(VALUE obj) {
+            BOOST_ASIO_CORO_REENTER (this) {
+                SANDBOX_AWAIT_S(1, rb_intern, "load");
+                SANDBOX_AWAIT_S(0, rb_funcall, marshal_module, SANDBOX_SLOT(1), 1, obj);
+            }
+
+            return SANDBOX_SLOT(0);
         }
-
-        return SANDBOX_SLOT(0);
-    }
-};
+    };
+}
 
 static VALUE load_data(int32_t argc, wasm_ptr_t argv, VALUE self) {
     struct coro : boost::asio::coroutine {
