@@ -35,10 +35,8 @@ namespace mkxp_sandbox {
         void operator()();
     };
 
-    struct sandbox_run_rmxp_scripts : boost::asio::coroutine {
-        typedef decl_slots<VALUE, VALUE, wasm_size_t, wasm_size_t, VALUE, wasm_ptr_t, wasm_ptr_t, wasm_size_t, wasm_size_t, VALUE, VALUE> slots;
+    struct sandbox_binding_execute : boost::asio::coroutine {
         void operator()();
-        void end() noexcept;
     };
 }
 
