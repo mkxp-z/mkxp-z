@@ -203,7 +203,7 @@ def call_type_hash(call_type: [str, list[str]]) -> str:
 def join_args(args: typing.Iterable[str]) -> str:
     return ', '.join(args)
 
-def push_funcref(call_type: [str, list[str]], function_pointer: str, slot_index: int | None = None) -> str:
+def push_funcref(call_type: [str, list[str]], function_pointer: str, slot_index: typing.Optional[int] = None) -> str:
     get_func_type_args = [str(len(call_type[1])), '0' if call_type[0] == 'void' else '1']
     get_func_type_args += [func_type_table[arg] for arg in call_type[1]]
     if call_type[0] != 'void':
