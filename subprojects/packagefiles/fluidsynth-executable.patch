@@ -1,0 +1,19 @@
+# Disables building the FluidSynth executable because it causes problems on some platforms.
+
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -573,10 +573,10 @@ if ( MACOSX_FRAMEWORK )
+     ARCHIVE DESTINATION "${FRAMEWORK_INSTALL_PREFIX}/${FRAMEWORK_INSTALL_DIR}" COMPONENT ${PACKAGE}_development
+   )
+ else ( MACOSX_FRAMEWORK )
+-  install ( TARGETS fluidsynth 
+-    EXPORT FluidSynthTargets
+-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT ${PACKAGE}_program
+-  )
++
++
++
++
+   install ( TARGETS libfluidsynth
+     EXPORT FluidSynthTargets
+     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT ${PACKAGE}_runtime

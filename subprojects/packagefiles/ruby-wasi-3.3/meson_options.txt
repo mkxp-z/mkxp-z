@@ -1,0 +1,5 @@
+option('cflags', type: 'string', value: '')
+option('cppflags', type: 'string', value: '')
+option('ldflags', type: 'string', value: '')
+
+option('wasi_sdk_path', type: 'string')

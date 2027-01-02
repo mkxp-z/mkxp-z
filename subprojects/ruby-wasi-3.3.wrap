@@ -1,0 +1,18 @@
+[wrap-file]
+source_url = https://github.com/ruby/ruby/archive/refs/tags/v3_3_10.tar.gz
+source_filename = ruby-3_3_10.tar.gz
+source_hash = 6d650d880522555321c88400718fa44030309d765e0603ee3e1bd620d24f6e6b
+directory = ruby-3_3_10
+patch_directory = ruby-wasi-3.3
+diff_files =
+    ruby-wasi-3.3-cooperative-threading.patch,
+    ruby-wasi-3.3-install.patch,
+    ruby-wasi-3.3-lto.patch,
+    ruby-wasi-3.3-mkxp-sandbox.patch,
+    ruby-wasi-3.3-mkxp-z-patches.patch,
+    ruby-wasi-3.3-nkf-date-time.patch,
+    ruby-wasi-3.3-prng-time.patch,
+    ruby-wasi-3.3-sockets.patch,
+    ruby-wasi-3.3-user-threads.patch,
+    ruby-wasi-3.3-verbose.patch,
+    end-of-diff-files.patch

@@ -1,0 +1,15 @@
+# When Meson builds Ruby, it runs `make` to build Ruby and then `make install` to install its built files into the destination directory.
+# However, Ruby builds itself when running `make` and a second time when running `make install`, leading to it being built twice, which is a waste of time.
+# This patch prevents Ruby from being built a second time when running `make install`.
+
+--- a/common.mk
++++ b/common.mk
+@@ -479,7 +479,7 @@ post-install-all:: post-install-local post-install-ext post-install-gem post-ins
+ 
+ install-nodoc: pre-install-nodoc do-install-nodoc post-install-nodoc
+ pre-install-nodoc:: pre-install-local pre-install-ext pre-install-gem
+-do-install-nodoc: main pre-install-nodoc
++do-install-nodoc: pre-install-nodoc
+ 	$(INSTRUBY) --make="$(MAKE)" $(INSTRUBY_ARGS) --install=all --exclude=doc
+ post-install-nodoc:: post-install-local post-install-ext post-install-gem
+ 

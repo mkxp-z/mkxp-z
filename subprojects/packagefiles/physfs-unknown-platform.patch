@@ -1,0 +1,15 @@
+# Allows PhysFS to build for platforms it doesn't support, such as game consoles, by assuming that all unknown platforms are Unix-like.
+
+--- a/src/physfs_platforms.h
++++ b/src/physfs_platforms.h
+@@ -73,7 +73,9 @@
+ #  define PHYSFS_PLATFORM_UNIX 1
+ #  define PHYSFS_PLATFORM_POSIX 1
+ #else
+-#  error Unknown platform.
++#  define PHYSFS_NO_CDROM_SUPPORT 1
++#  define PHYSFS_PLATFORM_UNIX 1
++#  define PHYSFS_PLATFORM_POSIX 1
+ #endif
+ 
+ #endif  /* include-once blocker. */

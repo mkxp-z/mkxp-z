@@ -1,0 +1,57 @@
+# In WASI preview 3 and later, it's not allowed to use the global variable `__stack_pointer`.
+# Instead, the functions `__wasm_get_stack_pointer()` and `__wasm_set_stack_pointer()` should be used.
+# So this patch makes Ruby's WebAssembly coroutine implementation use `__wasm_get_stack_pointer()` and `__wasm_set_stack_pointer()` instead of `__stack_pointer` when targeting WASI preview 3 and later.
+
+--- a/wasm/machine_core.S
++++ b/wasm/machine_core.S
+@@ -10,7 +10,12 @@
+ 	.type	rb_wasm_get_stack_pointer,@function
+ rb_wasm_get_stack_pointer:
+ 	.functype	rb_wasm_get_stack_pointer () -> (i32)
++#if defined(__wasip1__) || defined(__wasip2__)
+ 	global.get	__stack_pointer
++#else
++	.functype	__wasm_get_stack_pointer () -> (i32)
++	call	__wasm_get_stack_pointer
++#endif /* defined(__wasip1__) || defined(__wasip2__) */
+ 	end_function
+ 
+ 	# void rb_wasm_set_stack_pointer(void *sp);
+@@ -20,6 +25,11 @@ rb_wasm_get_stack_pointer:
+ rb_wasm_set_stack_pointer:
+ 	.functype	rb_wasm_set_stack_pointer (i32) -> ()
+ 	local.get	0
++#if defined(__wasip1__) || defined(__wasip2__)
+ 	global.set	__stack_pointer
++#else
++	.functype	__wasm_set_stack_pointer (i32) -> ()
++	call	__wasm_set_stack_pointer
++#endif /* defined(__wasip1__) || defined(__wasip2__) */
+ 	end_function
+ 
+--- a/wasm/setjmp_core.S
++++ b/wasm/setjmp_core.S
+@@ -15,7 +15,12 @@ _rb_wasm_setjmp:
+ 	.functype	_rb_wasm_setjmp (i32) -> (i32)
+ 	.local		i32, i32
+ 	# save sp (this local is stored in asyncify stack and restored when rewinding)
++#if defined(__wasip1__) || defined(__wasip2__)
+ 	global.get	__stack_pointer
++#else
++	.functype	__wasm_get_stack_pointer () -> (i32)
++	call	__wasm_get_stack_pointer
++#endif /* defined(__wasip1__) || defined(__wasip2__) */
+ 	local.set	1
+ 
+ 	local.get	0
+@@ -23,5 +28,10 @@ _rb_wasm_setjmp:
+ 
+ 	# restore sp
+ 	local.get	1
++#if defined(__wasip1__) || defined(__wasip2__)
+ 	global.set	__stack_pointer
++#else
++	.functype	__wasm_set_stack_pointer (i32) -> ()
++	call	__wasm_set_stack_pointer
++#endif /* defined(__wasip1__) || defined(__wasip2__) */
+ 	end_function

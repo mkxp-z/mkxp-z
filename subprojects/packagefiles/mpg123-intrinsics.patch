@@ -1,0 +1,14 @@
+# Disables compiler intrinsics on all platforms.
+# mpg123's intrinsics cause compilation errors on many platforms.
+
+--- a/ports/cmake/src/libmpg123/CMakeLists.txt
++++ b/ports/cmake/src/libmpg123/CMakeLists.txt
+@@ -35,7 +35,7 @@ else()
+     set(MACHINE generic)
+ endif()
+ message(STATUS "Detected machine: ${MACHINE}")
+-
++set(MACHINE generic)
+ set(TARGET lib${PROJECT_NAME})
+ add_library(${TARGET}
+     "${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/libmpg123/parse.c"

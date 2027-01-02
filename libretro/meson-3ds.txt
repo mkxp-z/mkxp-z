@@ -1,0 +1,11 @@
+[binaries]
+c = ['ccache', '/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc', '-D_3DS', '-D__3DS__']
+cpp = ['ccache', '/opt/devkitpro/devkitARM/bin/arm-none-eabi-g++', '-D_3DS', '-D__3DS__']
+ar = '/opt/devkitpro/devkitARM/bin/arm-none-eabi-ar'
+cmake = 'cmake'
+
+[host_machine]
+system = 'none'
+cpu_family = 'arm'
+cpu = 'armv6k'
+endian = 'little'

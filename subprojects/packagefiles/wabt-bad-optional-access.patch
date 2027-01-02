@@ -1,0 +1,13 @@
+# Removes the dependency on `std::bad_optional_access` so that the code will compile for macOS versions older than macOS 10.14.
+
+--- a/src/wast-parser.cc
++++ b/src/wast-parser.cc
+@@ -3821,7 +3821,7 @@ void WastParser::TokenQueue::pop_front() {
+ 
+ const Token& WastParser::TokenQueue::at(size_t n) const {
+   assert(n <= 1);
+-  return tokens[i ^ static_cast<bool>(n)].value();
++  return *tokens[i ^ static_cast<bool>(n)];
+ }
+ 
+ const Token& WastParser::TokenQueue::front() const {

@@ -1,0 +1,178 @@
+# Makes PhysFS use the libretro virtual file system interface instead of the OS file system functions if it's available.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -73,7 +73,7 @@ endif()
+ #  build are #ifdef'd out. This is to make it easy to embed PhysicsFS into
+ #  another project or bring up a new build system: just compile all the source
+ #  code and #define the things you want.
+-set(PHYSFS_SRCS
++set(PHYSFS_SRCS src/physfs_platform_libretro.c
+     src/physfs.c
+     src/physfs_byteorder.c
+     src/physfs_unicode.c
+--- a/src/physfs.c
++++ b/src/physfs.c
+@@ -134,32 +134,32 @@ typedef struct __PHYSFS_NativeIoInfo
+ static PHYSFS_sint64 nativeIo_read(PHYSFS_Io *io, void *buf, PHYSFS_uint64 len)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformRead(info->handle, buf, len);
++    int __PHYSFS_libretroVfsIsActive(void); PHYSFS_sint64 __PHYSFS_libretroRead(void *opaque, void *buf, PHYSFS_uint64 len); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroRead(info->handle, buf, len) : __PHYSFS_platformRead(info->handle, buf, len);
+ } /* nativeIo_read */
+ 
+ static PHYSFS_sint64 nativeIo_write(PHYSFS_Io *io, const void *buffer,
+                                     PHYSFS_uint64 len)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformWrite(info->handle, buffer, len);
++    int __PHYSFS_libretroVfsIsActive(void); PHYSFS_sint64 __PHYSFS_libretroWrite(void *opaque, const void *buffer, PHYSFS_uint64 len); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroWrite(info->handle, buffer, len) : __PHYSFS_platformWrite(info->handle, buffer, len);
+ } /* nativeIo_write */
+ 
+ static int nativeIo_seek(PHYSFS_Io *io, PHYSFS_uint64 offset)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformSeek(info->handle, offset);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroSeek(void *opaque, PHYSFS_uint64 pos); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroSeek(info->handle, offset) : __PHYSFS_platformSeek(info->handle, offset);
+ } /* nativeIo_seek */
+ 
+ static PHYSFS_sint64 nativeIo_tell(PHYSFS_Io *io)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformTell(info->handle);
++    int __PHYSFS_libretroVfsIsActive(void); PHYSFS_sint64 __PHYSFS_libretroTell(void *opaque); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroTell(info->handle) : __PHYSFS_platformTell(info->handle);
+ } /* nativeIo_tell */
+ 
+ static PHYSFS_sint64 nativeIo_length(PHYSFS_Io *io)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformFileLength(info->handle);
++    int __PHYSFS_libretroVfsIsActive(void); PHYSFS_sint64 __PHYSFS_libretroFileLength(void *handle); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroFileLength(info->handle) : __PHYSFS_platformFileLength(info->handle);
+ } /* nativeIo_length */
+ 
+ static PHYSFS_Io *nativeIo_duplicate(PHYSFS_Io *io)
+@@ -171,13 +171,13 @@ static PHYSFS_Io *nativeIo_duplicate(PHYSFS_Io *io)
+ static int nativeIo_flush(PHYSFS_Io *io)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    return __PHYSFS_platformFlush(info->handle);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroFlush(void *opaque); return __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroFlush(info->handle) : __PHYSFS_platformFlush(info->handle);
+ } /* nativeIo_flush */
+ 
+ static void nativeIo_destroy(PHYSFS_Io *io)
+ {
+     NativeIoInfo *info = (NativeIoInfo *) io->opaque;
+-    __PHYSFS_platformClose(info->handle);
++    int __PHYSFS_libretroVfsIsActive(void); void __PHYSFS_libretroClose(void *opaque); if (__PHYSFS_libretroVfsIsActive()) __PHYSFS_libretroClose(info->handle); else __PHYSFS_platformClose(info->handle);
+     allocator.Free((void *) info->path);
+     allocator.Free(info);
+     allocator.Free(io);
+@@ -213,11 +213,11 @@ PHYSFS_Io *__PHYSFS_createNativeIo(const char *path, const int mode)
+     GOTO_IF(!pathdup, PHYSFS_ERR_OUT_OF_MEMORY, createNativeIo_failed);
+ 
+     if (mode == 'r')
+-        handle = __PHYSFS_platformOpenRead(path);
++        { int __PHYSFS_libretroVfsIsActive(void); void *__PHYSFS_libretroOpenRead(const char *filename); handle = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroOpenRead(path) : __PHYSFS_platformOpenRead(path); }
+     else if (mode == 'w')
+-        handle = __PHYSFS_platformOpenWrite(path);
++        { int __PHYSFS_libretroVfsIsActive(void); void *__PHYSFS_libretroOpenWrite(const char *filename); handle = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroOpenWrite(path) : __PHYSFS_platformOpenWrite(path); }
+     else if (mode == 'a')
+-        handle = __PHYSFS_platformOpenAppend(path);
++        { int __PHYSFS_libretroVfsIsActive(void); void *__PHYSFS_libretroOpenAppend(const char *filename); handle = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroOpenAppend(path) : __PHYSFS_platformOpenAppend(path); }
+ 
+     GOTO_IF_ERRPASS(!handle, createNativeIo_failed);
+ 
+@@ -230,7 +230,7 @@ PHYSFS_Io *__PHYSFS_createNativeIo(const char *path, const int mode)
+     return io;
+ 
+ createNativeIo_failed:
+-    if (handle != NULL) __PHYSFS_platformClose(handle);
++    if (handle != NULL) { int __PHYSFS_libretroVfsIsActive(void); void __PHYSFS_libretroClose(void *opaque); if (__PHYSFS_libretroVfsIsActive()) __PHYSFS_libretroClose(handle); else __PHYSFS_platformClose(handle); }
+     if (pathdup != NULL) allocator.Free(pathdup);
+     if (info != NULL) allocator.Free(info);
+     if (io != NULL) allocator.Free(io);
+@@ -882,7 +882,7 @@ static DirHandle *openDirectory(PHYSFS_Io *io, const char *d, int forWriting)
+     {
+         /* file doesn't exist, etc? Just fail out. */
+         PHYSFS_Stat statbuf;
+-        BAIL_IF_ERRPASS(!__PHYSFS_platformStat(d, &statbuf, 1), NULL);
++        int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroStat(const char *fn, PHYSFS_Stat *stat, const int follow); BAIL_IF_ERRPASS(!(__PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroStat(d, &statbuf, 1) : __PHYSFS_platformStat(d, &statbuf, 1)), NULL);
+ 
+         /* DIR gets first shot (unlike the rest, it doesn't deal with files). */
+         if (statbuf.filetype == PHYSFS_FILETYPE_DIRECTORY)
+@@ -1669,16 +1669,16 @@ const char *PHYSFS_getPrefDir(const char *org, const char *app)
+     assert(*endstr == dirsep);
+     *endstr = '\0';  /* mask out the final dirsep for now. */
+ 
+-    if (!__PHYSFS_platformStat(prefDir, &statbuf, 1))
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroStat(const char *fn, PHYSFS_Stat *stat, const int follow); if (!(__PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroStat(prefDir, &statbuf, 1) : __PHYSFS_platformStat(prefDir, &statbuf, 1)))
+     {
+         for (ptr = strchr(prefDir, dirsep); ptr; ptr = strchr(ptr+1, dirsep))
+         {
+             *ptr = '\0';
+-            __PHYSFS_platformMkDir(prefDir);
++            int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroMkDir(const char *path); if (__PHYSFS_libretroVfsIsActive()) __PHYSFS_libretroMkDir(prefDir); else __PHYSFS_platformMkDir(prefDir);
+             *ptr = dirsep;
+         } /* for */
+ 
+-        if (!__PHYSFS_platformMkDir(prefDir))
++        int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroMkDir(const char *path); if (!(__PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroMkDir(prefDir) : __PHYSFS_platformMkDir(prefDir)))
+         {
+             allocator.Free(prefDir);
+             prefDir = NULL;
+--- a/src/physfs_archiver_dir.c
++++ b/src/physfs_archiver_dir.c
+@@ -49,7 +49,7 @@ static void *DIR_openArchive(PHYSFS_Io *io, const char *name,
+     const size_t seplen = 1;
+ 
+     assert(io == NULL);  /* shouldn't create an Io for these. */
+-    BAIL_IF_ERRPASS(!__PHYSFS_platformStat(name, &st, 1), NULL);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroStat(const char *fn, PHYSFS_Stat *stat, const int follow); BAIL_IF_ERRPASS(!(__PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroStat(name, &st, 1) : __PHYSFS_platformStat(name, &st, 1)), NULL);
+ 
+     if (st.filetype != PHYSFS_FILETYPE_DIRECTORY)
+         BAIL(PHYSFS_ERR_UNSUPPORTED, NULL);
+@@ -79,7 +79,7 @@ static PHYSFS_EnumerateCallbackResult DIR_enumerate(void *opaque,
+     PHYSFS_EnumerateCallbackResult retval;
+     CVT_TO_DEPENDENT(d, opaque, dname);
+     BAIL_IF_ERRPASS(!d, PHYSFS_ENUM_ERROR);
+-    retval = __PHYSFS_platformEnumerate(d, cb, origdir, callbackdata);
++    int __PHYSFS_libretroVfsIsActive(void); PHYSFS_EnumerateCallbackResult __PHYSFS_libretroEnumerate(const char *dirname, PHYSFS_EnumerateCallback callback, const char *origdir, void *callbackdata); retval = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroEnumerate(d, cb, origdir, callbackdata) : __PHYSFS_platformEnumerate(d, cb, origdir, callbackdata);
+     __PHYSFS_smallFree(d);
+     return retval;
+ } /* DIR_enumerate */
+@@ -98,7 +98,7 @@ static PHYSFS_Io *doOpen(void *opaque, const char *name, const int mode)
+     {
+         const PHYSFS_ErrorCode err = PHYSFS_getLastErrorCode();
+         PHYSFS_Stat statbuf;
+-        __PHYSFS_platformStat(f, &statbuf, 0);  /* !!! FIXME: why are we stating here? */
++        int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroStat(const char *fn, PHYSFS_Stat *stat, const int follow); if (__PHYSFS_libretroVfsIsActive()) __PHYSFS_libretroStat(f, &statbuf, 0); else __PHYSFS_platformStat(f, &statbuf, 0);  /* !!! FIXME: why are we stating here? */
+         PHYSFS_setErrorCode(err);
+     } /* if */
+ 
+@@ -133,7 +133,7 @@ static int DIR_remove(void *opaque, const char *name)
+ 
+     CVT_TO_DEPENDENT(f, opaque, name);
+     BAIL_IF_ERRPASS(!f, 0);
+-    retval = __PHYSFS_platformDelete(f);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroDelete(const char *path); retval = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroDelete(f) : __PHYSFS_platformDelete(f);
+     __PHYSFS_smallFree(f);
+     return retval;
+ } /* DIR_remove */
+@@ -146,7 +146,7 @@ static int DIR_mkdir(void *opaque, const char *name)
+ 
+     CVT_TO_DEPENDENT(f, opaque, name);
+     BAIL_IF_ERRPASS(!f, 0);
+-    retval = __PHYSFS_platformMkDir(f);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroMkDir(const char *path); retval = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroMkDir(f) : __PHYSFS_platformMkDir(f);
+     __PHYSFS_smallFree(f);
+     return retval;
+ } /* DIR_mkdir */
+@@ -165,7 +165,7 @@ static int DIR_stat(void *opaque, const char *name, PHYSFS_Stat *stat)
+ 
+     CVT_TO_DEPENDENT(d, opaque, name);
+     BAIL_IF_ERRPASS(!d, 0);
+-    retval = __PHYSFS_platformStat(d, stat, 0);
++    int __PHYSFS_libretroVfsIsActive(void); int __PHYSFS_libretroStat(const char *fn, PHYSFS_Stat *stat, const int follow); retval = __PHYSFS_libretroVfsIsActive() ? __PHYSFS_libretroStat(d, stat, 0) : __PHYSFS_platformStat(d, stat, 0);
+     __PHYSFS_smallFree(d);
+     return retval;
+ } /* DIR_stat */

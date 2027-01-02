@@ -9,6 +9,7 @@ theoraplay = declare_dependency(
         dependencies: [
             dependency('theoradec', required: true),
             dependency('vorbis', required: true),
+            dependency('mkxp-polyfill', required: true),
         ],
         c_args: have_thread ? ['-DTHEORAPLAY_ONLY_SINGLE_THREADED=0'] : ['-DTHEORAPLAY_ONLY_SINGLE_THREADED=1'],
         sources: [

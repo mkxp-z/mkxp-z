@@ -1,0 +1,11 @@
+[wrap-file]
+source_url = https://github.com/WebAssembly/wabt/releases/download/1.0.37/wabt-1.0.37.tar.xz
+source_filename = wabt-1.0.37.tar.xz
+source_hash = aca7fc4ba9974ad456372ab35f9cc1bac0b9fab3321b6df399d14dda9ca8a1a9
+directory = wabt-1.0.37
+patch_directory = wabt
+diff_files =
+    wabt-bad-optional-access.patch,
+    wabt-builtin-add-overflow.patch,
+    wabt-data-segments.patch,
+    end-of-diff-files.patch

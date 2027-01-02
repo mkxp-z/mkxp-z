@@ -1,0 +1,96 @@
+# Removes libsndfile's dependency on LAME when MP3 support is enabled, since we don't need to encode MP3 audio.
+
+--- a/meson.build
++++ b/meson.build
+@@ -57,10 +57,10 @@ mp3_dep = dependency(
+   'libmpg123',
+   required: get_option('mpeg'),
+ )
+-mp3lame_dep = cc.find_library(
+-  'mp3lame',
+-  required: get_option('mpeg'),
+-)
++mp3lame_dep = mp3_dep
++
++
++
+ cdata.set10('HAVE_MPEG', mp3_dep.found() and mp3lame_dep.found())
+ ogg_dep = dependency(
+   'ogg',
+--- a/src/id3.c
++++ b/src/id3.c
+@@ -28,7 +28,7 @@
+ #include	"common.h"
+ #include	"id3.h"
+ 
+-#if HAVE_MPEG
++#if 0
+ #include	<lame/lame.h>
+ 
+ struct id3v1_genre_handler_userdata
+--- a/src/mpeg.c
++++ b/src/mpeg.c
+@@ -36,10 +36,10 @@ static int	mpeg_command (SF_PRIVATE *psf, int command, void *data, int datasize)
+ static int
+ mpeg_write_header (SF_PRIVATE *psf, int UNUSED (calc_length))
+ {
+-	if (psf->have_written)
++
+ 		return 0 ;
+ 
+-	return mpeg_l3_encoder_write_id3tag (psf) ;
++
+ }
+ 
+ static int
+@@ -56,7 +56,7 @@ mpeg_command (SF_PRIVATE *psf, int command, void *data, int datasize)
+ 			{	psf->error = SFE_NOT_WRITEMODE ;
+ 				return SF_FALSE ;
+ 				} ;
+-			return mpeg_l3_encoder_set_quality (psf, *(double *) data) ;
++			psf->error = SFE_UNIMPLEMENTED ; return SF_FALSE ;
+ 
+ 		case SFC_SET_BITRATE_MODE :
+ 			if (psf->file.mode != SFM_WRITE)
+@@ -67,14 +67,14 @@ mpeg_command (SF_PRIVATE *psf, int command, void *data, int datasize)
+ 			{	psf->error = SFE_BAD_COMMAND_PARAM ;
+ 				return SF_FALSE ;
+ 				} ;
+-			bitrate_mode = *(int *) data ;
+-			return mpeg_l3_encoder_set_bitrate_mode (psf, bitrate_mode) ;
++			psf->error = SFE_UNIMPLEMENTED ;
++			return SF_FALSE ;
+ 
+ 		case SFC_GET_BITRATE_MODE :
+ 			if (psf->file.mode == SFM_READ)
+ 				return mpeg_decoder_get_bitrate_mode (psf) ;
+ 			else
+-				return mpeg_l3_encoder_get_bitrate_mode (psf) ;
++				{ psf->error = SFE_UNIMPLEMENTED ; return SF_FALSE ; }
+ 
+ 		default :
+ 			return SF_FALSE ;
+@@ -97,9 +97,9 @@ mpeg_init (SF_PRIVATE *psf, int bitrate_mode, int write_metadata)
+ 	if (psf->file.mode == SFM_WRITE)
+ 	{	switch (SF_CODEC (psf->sf.format))
+ 		{	case SF_FORMAT_MPEG_LAYER_III :
+-				if ((error = mpeg_l3_encoder_init (psf, write_metadata)))
+-					return error ;
+-				mpeg_l3_encoder_set_bitrate_mode (psf, bitrate_mode) ;
++
++					return SFE_UNIMPLEMENTED ;
++
+ 				if (write_metadata)
+ 				{	/* ID3 support */
+ 					psf->strings.flags = SF_STR_ALLOW_START ;
+--- a/src/mpeg_l3_encode.c
++++ b/src/mpeg_l3_encode.c
+@@ -23,7 +23,7 @@
+ #include	"mpeg.h"
+ 
+ 
+-#if HAVE_MPEG
++#if 0
+ 
+ #include <lame/lame.h>
+ 

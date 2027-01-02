@@ -1,0 +1,12 @@
+# Adds mkxp-sandbox.c into Ruby's build system.
+
+--- a/common.mk
++++ b/common.mk
+@@ -184,6 +184,7 @@ COMMONOBJS    = array.$(OBJEXT) \
+ 		vm_sync.$(OBJEXT) \
+ 		vm_trace.$(OBJEXT) \
+ 		weakmap.$(OBJEXT) \
++		mkxp-sandbox.$(OBJEXT) \
+ 		$(PRISM_FILES) \
+ 		$(YJIT_OBJ) \
+ 		$(YJIT_LIBOBJ) \

@@ -1,0 +1,14 @@
+# Prevents wasm2c from generating code that uses `__has_builtin()` to check if `__builtin_add_overflow()` is supported, since old GCC versions don't support `__has_builtin()`.
+# Instead, just assume all non-MSVC compilers support `__builtin_add_overflow()`
+
+--- a/src/prebuilt/wasm2c_source_declarations.cc
++++ b/src/prebuilt/wasm2c_source_declarations.cc
+@@ -167,7 +167,7 @@ R"w2c_template(   DO_CALL_INDIRECT(table, t, x, __VA_ARGS__))
+ R"w2c_template(
+ static inline bool add_overflow(uint64_t a, uint64_t b, uint64_t* resptr) {
+ )w2c_template"
+-R"w2c_template(#if __has_builtin(__builtin_add_overflow)
++R"w2c_template(#ifndef _MSC_VER
+ )w2c_template"
+ R"w2c_template(  return __builtin_add_overflow(a, b, resptr);
+ )w2c_template"

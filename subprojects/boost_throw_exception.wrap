@@ -1,0 +1,8 @@
+[wrap-file]
+source_url = https://github.com/boostorg/throw_exception/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = throw_exception-boost-1.90.0.tar.gz
+source_hash = 30e2834ba64587a363750e35c627ee045f89be05d0cc9eab7251414eba88e110
+directory = throw_exception-boost-1.90.0
+patch_directory = boost_throw_exception
+diff_files =
+    end-of-diff-files.patch

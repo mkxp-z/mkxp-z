@@ -1,0 +1,8 @@
+[wrap-file]
+source_url = https://github.com/boostorg/preprocessor/archive/refs/tags/boost-1.90.0.tar.gz
+source_filename = preprocessor-boost-1.90.0.tar.gz
+source_hash = 4a951411d94423e74a4f1df5b1aa5d51996dbfbf01bec35bc51c53af4707bda3
+directory = preprocessor-boost-1.90.0
+patch_directory = boost_preprocessor
+diff_files =
+    end-of-diff-files.patch

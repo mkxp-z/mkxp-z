@@ -1,0 +1,78 @@
+# Stops PhysFS from trying to get the base directory and user directory in libretro builds because it fails on Emscripten and on game consoles. Instead, we use sane defaults.
+
+--- a/src/physfs.c
++++ b/src/physfs.c
+@@ -1104,6 +1104,16 @@ static int freeDirHandle(DirHandle *dh, FileHandle *openList)
+ 
+ static char *calculateBaseDir(const char *argv0)
+ {
++#ifdef MKXPZ_RETRO
++    char *buffer = (char *)allocator.Malloc(2);
++    if (buffer == NULL) {
++        PHYSFS_setErrorCode(PHYSFS_ERR_OUT_OF_MEMORY);
++        return NULL;
++    }
++    buffer[0] = __PHYSFS_platformDirSeparator;
++    buffer[1] = 0;
++    return buffer;
++#else
+     const char dirsep = __PHYSFS_platformDirSeparator;
+     char *retval = NULL;
+     char *ptr = NULL;
+@@ -1129,6 +1139,7 @@ static char *calculateBaseDir(const char *argv0)
+ 
+     /* argv0 wasn't helpful. */
+     BAIL(PHYSFS_ERR_INVALID_ARGUMENT, NULL);
++#endif /* MKXPZ_RETRO */
+ } /* calculateBaseDir */
+ 
+ 
+@@ -1229,7 +1240,17 @@ int PHYSFS_init(const char *argv0)
+     baseDir = calculateBaseDir(argv0);
+     if (!baseDir) goto initFailed;
+ 
++#ifdef MKXPZ_RETRO
++    userDir = (char *)allocator.Malloc(2);
++    if (userDir == NULL) {
++        PHYSFS_setErrorCode(PHYSFS_ERR_OUT_OF_MEMORY);
++        return 0;
++    }
++    userDir[0] = __PHYSFS_platformDirSeparator;
++    userDir[1] = 0;
++#else
+     userDir = __PHYSFS_platformCalcUserDir();
++#endif /* MKXPZ_RETRO */
+     if (!userDir) goto initFailed;
+ 
+     /* Platform layer is required to append a dirsep. */
+--- a/src/physfs_platform_posix.c
++++ b/src/physfs_platform_posix.c
+@@ -15,7 +15,9 @@
+ #include <ctype.h>
+ #include <sys/types.h>
+ #include <sys/stat.h>
+-#include <pwd.h>
++#ifndef MKXPZ_RETRO
++#  include <pwd.h>
++#endif /* MKXPZ_RETRO */
+ #include <dirent.h>
+ #include <errno.h>
+ #include <fcntl.h>
+@@ -58,6 +60,9 @@ static inline PHYSFS_ErrorCode errcodeFromErrno(void)
+ 
+ static char *getUserDirByUID(void)
+ {
++#ifdef MKXPZ_RETRO
++    return NULL;
++#else
+     uid_t uid = getuid();
+     struct passwd *pw;
+     char *retval = NULL;
+@@ -80,6 +85,7 @@ static char *getUserDirByUID(void)
+     } /* if */
+     
+     return retval;
++#endif /* MKXPZ_RETRO */
+ } /* getUserDirByUID */
+ 
+ 

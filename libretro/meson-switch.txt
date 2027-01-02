@@ -1,0 +1,11 @@
+[binaries]
+c = ['ccache', '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc', '-D__SWITCH__']
+cpp = ['ccache', '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++', '-D__SWITCH__']
+ar = '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar'
+cmake = 'cmake'
+
+[host_machine]
+system = 'none'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'

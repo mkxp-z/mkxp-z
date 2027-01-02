@@ -1,0 +1,12 @@
+[binaries]
+c = ['ccache', '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc', '-specs=/opt/devkitpro/libounce/switch_shared.specs', '-D__SWITCH__', '-D__SWITCH2__']
+cpp = ['ccache', '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++', '-specs=/opt/devkitpro/libounce/switch_shared.specs', '-D__SWITCH__', '-D__SWITCH2__']
+ar = '/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar'
+elf2nro = '/opt/devkitpro/tools/bin/elf2nro'
+cmake = 'cmake'
+
+[host_machine]
+system = 'none'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'

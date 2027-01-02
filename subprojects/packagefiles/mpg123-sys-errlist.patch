@@ -1,0 +1,20 @@
+# Disables the use of `sys_errlist` in mpg123 as a compatibility fallback for platforms where `strerror()` doesn't exist.
+# We don't currently have any platforms where `strerror()` is not available but `sys_errlist` is available.
+# Falling back to `sys_errlist` also causes linker errors in PlayStation 4 builds because neither `strerror()` nor `sys_errlist` are currently available in PlayStation 4 builds.
+
+--- a/src/compat/compat_str.c
++++ b/src/compat/compat_str.c
+@@ -56,10 +56,10 @@ const char *INT123_strerror(int errnum)
+ #if defined(HAVE_STRERROR)
+ 	return strerror(errnum);
+ #else
+-	extern int sys_nerr;
+-	extern char *sys_errlist[];
+ 
+-	return (errnum < sys_nerr) ?  sys_errlist[errnum]  :  "";
++
++
++	return "";
+ #endif
+ }
+ 

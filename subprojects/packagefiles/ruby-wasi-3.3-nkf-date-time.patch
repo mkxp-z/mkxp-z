@@ -1,0 +1,13 @@
+# Removes a dependency on the build date and time so that the built binary is reproducible, to improve caching.
+
+--- a/ext/nkf/nkf-utf8/nkf.c
++++ b/ext/nkf/nkf-utf8/nkf.c
+@@ -968,7 +968,7 @@ show_configuration(void)
+     fprintf(HELP_OUTPUT,
+ 	    "Summary of my nkf " NKF_VERSION " (" NKF_RELEASE_DATE ") configuration:\n"
+ 	    "  Compile-time options:\n"
+-	    "    Compiled at:                 " __DATE__ " " __TIME__ "\n"
++	    "    Compiled at:                 Jan 01 1970 00:00:00\n"
+ 	   );
+     fprintf(HELP_OUTPUT,
+ 	    "    Default output encoding:     "

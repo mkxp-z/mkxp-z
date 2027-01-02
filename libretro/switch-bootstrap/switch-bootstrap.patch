@@ -1,0 +1,22 @@
+--- a/frontend/drivers/platform_switch.c
++++ b/frontend/drivers/platform_switch.c
+@@ -303,7 +303,7 @@ static void frontend_switch_get_env(
+    }
+ 
+    fill_pathname_join(g_defaults.path_config,
+-         g_defaults.dirs[DEFAULT_DIR_PORT],
++         "romfs:/retroarch",
+          FILE_PATH_MAIN_CONFIG,
+          sizeof(g_defaults.path_config));
+ 
+--- a/retroarch.c
++++ b/retroarch.c
+@@ -5942,7 +5942,7 @@ void main_exit(void *args)
+  * Returns: varies per platform.
+  **/
+ int rarch_main(int argc, char *argv[], void *data)
+-{
++{ { static char *bootstrap_argv[] = {NULL, NULL, NULL}; bootstrap_argv[0] = strdup("retroarch"); bootstrap_argv[1] = strdup("romfs:/Game.mkxpz"); romfsInit(); argc = 2; argv = bootstrap_argv; }
+    settings_t *settings;
+    struct rarch_state *p_rarch         = &rarch_st;
+    runloop_state_t *runloop_st         = runloop_state_get_ptr();

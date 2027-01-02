@@ -1,0 +1,1 @@
+option('wasi_sdk_path', type: 'string')
