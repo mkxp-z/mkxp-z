@@ -1760,7 +1760,7 @@ void Bitmap::stretchBlt(IntRect destRect,
         destWidth = destRect.w * p->selfHires->width() / width();
         destHeight = destRect.h * p->selfHires->height() / height();
 
-        p->selfHires->stretchBlt(IntRect(destX, destY, destWidth, destHeight), source, sourceRect, opacity);
+        p->selfHires->stretchBlt(IntRect(destX, destY, destWidth, destHeight), source, sourceRect, opacity, smooth, mode);
         return;
     }
 
@@ -1771,7 +1771,7 @@ void Bitmap::stretchBlt(IntRect destRect,
         sourceWidth = sourceRect.w * source.getHires()->width() / source.width();
         sourceHeight = sourceRect.h * source.getHires()->height() / source.height();
 
-        stretchBlt(destRect, *source.getHires(), IntRect(sourceX, sourceY, sourceWidth, sourceHeight), opacity);
+        stretchBlt(destRect, *source.getHires(), IntRect(sourceX, sourceY, sourceWidth, sourceHeight), opacity, smooth, mode);
         return;
     }
 
@@ -3927,7 +3927,7 @@ void Bitmap::kglCompressAlpha()
     GUARD_ANIMATED;
 
     if (hasHires()) {
-        p->selfHires->kglInvert();
+        p->selfHires->kglCompressAlpha();
         return;
     }
 
