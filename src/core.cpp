@@ -1460,9 +1460,12 @@ static bool init_sandbox() {
     frame_time_remainder = 0;
     retro_run_count = 0;
 
-    while (!sb().run<struct init>().has_value());
-
-    return true;
+    for (;;) {
+        boost::optional<bool> result = sb().run<struct init>();
+        if (result.has_value()) {
+            return *result;
+        }
+    }
 }
 
 extern "C" RETRO_API void retro_set_environment(retro_environment_t cb) {
